@@ -7126,3 +7126,10 @@ from . import nodes_sop3 as _ns3                           # noqa: E402
 
 NODE_CLASS_MAPPINGS.update(_ns3.NODE_CLASS_MAPPINGS)
 NODE_DISPLAY_NAME_MAPPINGS.update(_ns3.NODE_DISPLAY_NAME_MAPPINGS)
+
+
+# ── Houdini 22 gaps: Quad Remesh, Walk on Surface, PBD Solver, Gaussian splats, Ocean Foam, Pond, COP Paint ──
+from . import nodes_h22 as _nh22                          # noqa: E402
+
+NODE_CLASS_MAPPINGS.update(_nh22.NODE_CLASS_MAPPINGS)
+NODE_DISPLAY_NAME_MAPPINGS.update(_nh22.NODE_DISPLAY_NAME_MAPPINGS)

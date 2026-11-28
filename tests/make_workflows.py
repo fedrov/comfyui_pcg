@@ -14,6 +14,7 @@ Usage: python make_workflows.py [output dir]
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 
@@ -7619,6 +7620,158 @@ def tut_controller():
     return g
 
 
+# ═══════════════════════════════════════════════════ Houdini 22 additions (nodes_h22.py)
+H22_SPLAT_CODE = (
+    "# splats from scattered points: flat ellipses lying on the surface\n"
+    "r = rand(@ptnum + 0.13)\n"
+    "v@scale = set(0.035, 0.035, 0.006) * (0.6 + 0.8 * r)\n"
+    "n = @N / np.linalg.norm(@N, axis=1, keepdims=True)\n"
+    "q = np.stack([-n[:, 1], n[:, 0], 0 * n[:, 0], 1 + n[:, 2]], 1)   # turns +z onto N\n"
+    "p@orient = q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9)\n"
+    "f@opacity = 0.55 + 0.4 * rand(@ptnum + 0.71)\n"
+    "a = np.arctan2(@P.z, @P.x)\n"
+    "@Cd = lerp(set(0.95, 0.45, 0.15), set(0.15, 0.55, 0.95), 0.5 + 0.5 * np.sin(3 * a))")
+
+H22_PAINT = json.dumps([
+    {"layer": "C", "color": [0.95, 0.42, 0.12], "radius": 0.035, "hardness": 0.3, "mode": "over",
+     "points": [[round(0.12 + 0.76 * t, 3), round(0.5 + 0.25 * math.sin(6.2832 * t), 3), round(1 - 0.6 * t, 3)]
+                for t in [i / 24 for i in range(25)]]},
+    {"layer": "C", "color": [0.2, 0.55, 1.0], "radius": 0.07, "hardness": 0.9, "opacity": 0.6, "mode": "add",
+     "points": [[0.28, 0.25], [0.72, 0.78]]},
+    {"layer": "C", "color": [1], "radius": 0.04, "hardness": 0.8, "mode": "erase", "points": [[0.5, 0.08], [0.5, 0.92]]},
+    {"layer": "mask", "color": [1], "radius": 0.18, "hardness": 0.2, "mode": "over", "points": [[0.5, 0.5]]}],
+    separators=(",", ":"))
+
+
+def h22_new_nodes():
+    g = Graph()
+    W = 360
+    A, B, C, D, E, F = (Col(g, x, width=W) for x in (0, 420, 840, 1260, 1680, 2100))
+    P = Col(g, 2520, width=520)
+    A.note((
+        "The Houdini 22 additions in one place, one column per topic, each ending in a preview on the right.\n\n"
+        "1) Quad Remesh: a torus rebuilt as an all-quad mesh of even edges.\n"
+        "2) Walk on Surface: walkers scattered on a bumpy sphere run downhill along the gradient of a height "
+        "attribute; their trails become tubes (PolyWire).\n"
+        "3) PBD Solver: a cloth dropped onto a sphere and the ground; the frames output is the whole simulation.\n"
+        "4) Gaussian splats: points scattered on a torus get scale / orient / opacity / Cd in a Wrangle, Splats "
+        "Edit turns and crops them, Splats Render draws them through a Camera, Splats Export writes a .ply.\n"
+        "5) COP water: Ocean Foam (whitecaps lingering over 6 s) and Pond (rain rings).\n"
+        "6) COP Paint: strokes stored on the node; open them with the node's Paint button.\n"
+        "7) AI bridge: Load Image's IMAGE through COP Import and its MASK through COP Import Mask. Swap in the "
+        "MASK of a segmentation node (SAM 2: kijai/ComfyUI-segment-anything-2) or the IMAGE of a depth node "
+        "(the Image -> terrain example uses Depth Anything V2).\n\n"
+        "All of it runs on the CPU in under a minute; no model files are needed."),
+        h=600, title="Houdini 22 additions (read me)", w=W)
+    # ── 1 Quad Remesh
+    tor = A("PCG_Torus", title="Torus", radius=1.0, section_radius=0.4, rows=24, cols=48)
+    qr = A("PCG_QuadRemesh", title="Quad Remesh (all quads)", target_length=0.12)
+    g.link(tor, "geo", qr, "geo")
+    qc = A("PCG_Color", title="Remesh colour", r=0.56, g=0.72, b=0.88)
+    g.link(qr, "geo", qc, "geo")
+    # ── 2 Walk on Surface
+    sph = B("PCG_Sphere", title="Sphere", cols=64, rows=48)
+    hw = B("PCG_Wrangle", title="Height h", code="@h = sin(3 * @P.x) * cos(2 * @P.z) + @P.y")
+    g.link(sph, "geo", hw, "geo")
+    st = B("PCG_Scatter", title="60 walkers", count=60, rand_seed=2)
+    g.link(hw, "geo", st, "geo")
+    wk = B("PCG_WalkOnSurface", title="Walk downhill", mode="gradient", attribute="h", step=0.03, steps=120,
+           descend=True)
+    g.link(hw, "geo", wk, "surface")
+    g.link(st, "points", wk, "starts")
+    pw = B("PCG_PolyWire", title="Trails as tubes", radius=0.012, divisions=6)
+    g.link(wk, "geo", pw, "geo")
+    tc = B("PCG_Color", title="Trail colour", r=0.45, g=0.8, b=1.0)
+    g.link(pw, "geo", tc, "geo")
+    sc = B("PCG_Color", title="Sphere colour", r=0.3, g=0.3, b=0.32)
+    g.link(hw, "geo", sc, "geo")
+    wm = B("PCG_Merge", title="Sphere + trails")
+    g.link(sc, "geo", wm, "geo1")
+    g.link(tc, "geo", wm, "geo2")
+    wt = B("PCG_Transform", title="Beside the torus", tx=3.0, ty=1.0)
+    g.link(wm, "geo", wt, "geo")
+    # ── 3 PBD
+    cl = C("PCG_Grid", title="Cloth 2 x 2 m", size_x=2.0, size_z=2.0, cols=41, rows=41, center_y=1.2)
+    ball = C("PCG_Sphere", title="Collider", radius=0.5, cols=48, rows=32, center_y=0.5)
+    pbd = C("PCG_PBDSolver", title="PBD Solver (cloth)", frames=48)
+    g.link(cl, "geo", pbd, "geo")
+    g.link(ball, "geo", pbd, "collider")
+    cc = C("PCG_Color", title="Cloth colour", r=0.88, g=0.59, b=0.37)
+    g.link(pbd, "geo", cc, "geo")
+    bc = C("PCG_Color", title="Ball colour", r=0.35, g=0.35, b=0.38)
+    g.link(ball, "geo", bc, "geo")
+    pm = C("PCG_Merge", title="Cloth + ball")
+    g.link(cc, "geo", pm, "geo1")
+    g.link(bc, "geo", pm, "geo2")
+    pt = C("PCG_Transform", title="Behind", tx=-3.0)
+    g.link(pm, "geo", pt, "geo")
+    am = C("PCG_Merge", title="Scene")
+    g.link(qc, "geo", am, "geo1")
+    g.link(wt, "geo", am, "geo2")
+    g.link(pt, "geo", am, "geo3")
+    # ── 4 splats
+    st2 = D("PCG_Torus", title="Splat surface", radius=1.0, section_radius=0.35, rows=32, cols=64)
+    sp = D("PCG_Scatter", title="20000 points", count=20000, rand_seed=4)
+    g.link(st2, "geo", sp, "geo")
+    sw = D("PCG_Wrangle", title="Splat attributes", code=H22_SPLAT_CODE)
+    g.link(sp, "points", sw, "geo")
+    se = D("PCG_SplatsEdit", title="Tilt, crop a bite", rx=35.0, crop="sphere", center_x=1.0, radius=0.45,
+           invert=True)
+    g.link(sw, "geo", se, "geo")
+    cam = D("PCG_Camera", title="Splat camera", resolution_x=768, resolution_y=576, fov=40.0, elev=20.0,
+            azim=30.0)
+    g.link(se, "geo", cam, "geo")
+    sr = D("PCG_SplatsRender", title="Splats Render", background="0.08 0.08 0.1")
+    g.link(se, "geo", sr, "geo")
+    g.link(cam, "cam", sr, "cam")
+    sx = D("PCG_SplatsExport", title="Write .ply", filename="pcg/h22_splats")
+    g.link(se, "geo", sx, "geo")
+    # ── 5 COP water
+    of = E("PCG_COPOceanFoam", title="Ocean Foam (6 s)", size_=60.0, choppiness=2.0, rand_seed=3, history=6.0,
+           decay=2.5, breakup=0.3, resolution_x=512, resolution_y=512)
+    ofx = E("PCG_COPExport", title="Foam", layer="foam")
+    g.link(of, "cop", ofx, "cop")
+    pd = E("PCG_COPPond", title="Pond (rain)", size_=3.0, time=2.0, rain_rate=6.0, rand_seed=1, resolution_x=384,
+           resolution_y=384)
+    pdx = E("PCG_COPExport", title="Pond height", layer="pond", mode="normalize")
+    g.link(pd, "cop", pdx, "cop")
+    # ── 6 COP Paint
+    nz = F("PCG_COPNoise", title="Canvas", resolution_x=512, resolution_y=512, noise_type="perlin",
+           frequency=3.0, channels=3, amplitude=0.25, bias=0.35)
+    pa = F("PCG_COPPaint", title="COP Paint (strokes)", strokes=H22_PAINT)
+    g.link(nz, "cop", pa, "cop")
+    pax = F("PCG_COPExport", title="Painted", layer="C")
+    g.link(pa, "cop", pax, "cop")
+    # ── 7 AI bridge
+    li = F("LoadImage", title="Load Image (IMAGE + MASK)")
+    ci = F("PCG_COPImport", title="IMAGE -> COP")
+    g.link(li, "IMAGE", ci, "image")
+    cm = F("PCG_COPImportMask", title="MASK -> COP layer (swap in SAM 2's mask)", layer="seg")
+    g.link(li, "MASK", cm, "mask")
+    g.link(ci, "cop", cm, "cop")
+    dim = F("PCG_COPWrangle", title="Dim outside the mask", code="@C = @C * (0.25 + 0.75 * @seg)")
+    g.link(cm, "cop", dim, "cop")
+    mx = F("PCG_COPExport", title="Image x mask", layer="C")
+    g.link(dim, "cop", mx, "cop")
+    # ── previews
+    pr = P("PCG_PreviewImage", title="Geometry preview", width=1280, height=720, elevation=28.0, azimuth=20.0,
+           shading="color", look="studio")
+    g.link(am, "geo", pr, "geo")
+    P("PreviewImage", title="Quad Remesh, Walk on Surface, PBD", size=[520, 360])
+    g.link(pr, "image", g.nodes[-1], "images")
+    P("PreviewImage", title="Splats", size=[520, 440])
+    g.link(sr, "image", g.nodes[-1], "images")
+    P("PreviewImage", title="Ocean foam", size=[520, 560])
+    g.link(ofx, "image", g.nodes[-1], "images")
+    P("PreviewImage", title="Pond height", size=[520, 560])
+    g.link(pdx, "image", g.nodes[-1], "images")
+    P("PreviewImage", title="Paint", size=[520, 560])
+    g.link(pax, "image", g.nodes[-1], "images")
+    P("PreviewImage", title="Image x mask", size=[520, 460])
+    g.link(mx, "image", g.nodes[-1], "images")
+    return g
+
+
 TUTORIALS = {"tutorial_01_first_geometry": tut_first_geometry,
              "tutorial_02_scatter_copy": tut_scatter_copy,
              "tutorial_03_attributes_wrangle": tut_attributes_wrangle,
@@ -7723,6 +7876,7 @@ WORKFLOWS = {"pcg_terrain_to_ai_texture": terrain_to_ai,
              "pcg_prod_world_tiles_quick": lambda: world_tiles(quick=True),
              "pcg_prod_modular_city": modular_city,
              "pcg_prod_material_library": material_library,
+             "pcg_h22_new_nodes": h22_new_nodes,
              **TUTORIALS}
 
 

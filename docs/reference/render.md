@@ -2,7 +2,7 @@
 
 Preview images, 3D viewport, cameras and render passes.
 
-12 nodes.
+13 nodes.
 
 [Back to the reference index](README.md)
 
@@ -17,6 +17,7 @@ Preview images, 3D viewport, cameras and render passes.
 - [Motion Vectors (PCG)](#pcg-motionvectors) — Computes exact screen-space motion vectors between two frames from geometry and cameras.
 - [Render Sequence (PCG)](#pcg-rendersequence) — Renders a geometry through every camera of a camera sequence into a sequence of images.
 - [Sequence Motion (PCG)](#pcg-sequencemotion) — Computes a sequence of exact motion vector images from a geometry sequence and cameras.
+- [Splats Render (PCG)](#pcg-splatsrender) — Renders Gaussian splats through a PCG camera (EWA splatting with view-dependent colour).
 - [Texture Render (PCG)](#pcg-texturerender) — Renders a UV texture onto the geometry through a camera.
 - [UV Backproject (PCG)](#pcg-uvbackproject) — Projects a screen-space image back into UV space, weighted by visibility and facing, into an accumulator.
 - [UV Resolve (PCG)](#pcg-uvresolve) — Turns a back-projection accumulator into a finished texture: divide by weight, dilate, fill holes.
@@ -502,6 +503,48 @@ There must be as many cameras as geometries, or exactly one camera for a fixed v
 | Depth Bias `depth_bias` | float [0.0..10.0] | 0.02 | Depth tolerance of the disocclusion test, as a fraction of the bounding-sphere radius. |
 | Silhouette Guard `silhouette_guard` | int [0..64] | 1 | Number of pixels the silhouette is eroded by; pixels on the edge count as needing repaint. |
 | Device `device` | menu | NumPy | Backend that holds the output image. Auto uses CUDA when available and the image is large enough (at least 256x256 pixels); Exact is float64 numpy, bit-identical to the geometry side but slowest. Options: NumPy (`numpy`), Auto (`auto`), CPU (`cpu`), CUDA (`cuda`), Exact (float64) (`exact`). |
+
+---
+
+### Splats Render (PCG)
+
+<a id="pcg-splatsrender"></a>
+
+`PCG_SplatsRender` · category `PCG/render`
+
+Renders Gaussian splats through a PCG camera (EWA splatting with view-dependent colour).
+
+A splat renderer for previews and for feeding the image pipeline: each Gaussian's 3D covariance is projected with the camera's perspective Jacobian (EWA splatting, with a 0.3 pixel low-pass), the splats are sorted by depth and alpha-blended front to back, and the colour comes from the spherical harmonics in the view direction up to **SH Degree**. Works with perspective and orthographic cameras.
+
+Outputs an IMAGE (over **Background**) and a COP with `C`, `C_alpha` and `C_depth` (alpha-weighted camera depth) for compositing, depth ControlNets or masks. Vectorised: a few hundred thousand splats render in seconds on the CPU.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | Splat points. |
+| `cam` | PCGCAM | The camera (Camera node). |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `image` | IMAGE | The render over the background. |
+| `cop` | COPIMAGE | C, C_alpha, C_depth. |
+| `report` | STRING | Splats, coverage, time. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| SH Degree `sh_degree` | int [0..3] | 3 | Spherical-harmonic bands used for colour (0: base colour only). |
+| Scale Multiplier `scale_mult` | float [0.0..100.0] | 1 | Multiplies every splat's size. |
+| Opacity Multiplier `opacity_mult` | float [0.0..10.0] | 1 | Multiplies every splat's opacity. |
+| Background `background` | string | `0 0 0` | Background colour (three numbers). |
+
+**Compared with Houdini**
+
+Houdini shows GSplats in the viewport and renders them in Karma; this is the viewport-style rasteriser as a node. Rasterize GSplats (COP) remains the orthographic bake onto a plane.
 
 ---
 

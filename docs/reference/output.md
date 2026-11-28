@@ -2,7 +2,7 @@
 
 Writing files and exporting to other applications.
 
-9 nodes.
+10 nodes.
 
 [Back to the reference index](README.md)
 
@@ -15,6 +15,7 @@ Writing files and exporting to other applications.
 - [Geo Metrics (PCG)](#pcg-geometrics) — Measures a geometry's quality (counts, closedness, manifoldness, normals, degenerate faces, UV usage, genus) and outputs the numbers.
 - [Geometry Preview (PCG)](#pcg-previewimage) — Renders a software-rasterised preview of geometry to a standard IMAGE.
 - [Geometry Spreadsheet (PCG)](#pcg-geospreadsheet) — Shows geometry attributes in a table inside the node, like Houdini's Geometry Spreadsheet.
+- [Splats Export (PCG)](#pcg-splatsexport) — Writes splats as a 3DGS .ply any splat viewer opens.
 - [Viewport (PCG)](#pcg-viewport) — Shows geometry in an interactive 3D viewport embedded in the node body and passes the geometry through.
 - [World Manifest (PCG)](#pcg-worldmanifest) — Writes World.json, one file describing an exported world, plus one manifest per streaming tile.
 
@@ -406,6 +407,36 @@ When a class has more rows than Max Rows, the footer shows page buttons (first, 
 **Compared with Houdini**
 
 Counterpart of the Geometry Spreadsheet pane. It is read-only and lives in the node body rather than a separate pane.
+
+---
+
+### Splats Export (PCG)
+
+<a id="pcg-splatsexport"></a>
+
+`PCG_SplatsExport` · category `PCG/output`
+
+Writes splats as a 3DGS .ply any splat viewer opens.
+
+The inverse of Splats Import: encodes `scale`, `orient`, `opacity`, `Cd` and `sh_rest` back into the trainers' raw layout (log scale, logit opacity, w x y z rotation, SH coefficients) and writes a binary little-endian .ply under ComfyUI/output/. Missing attributes get defaults (pscale or 0.01, the identity rotation, opacity 1, white). A cloud read, cropped and turned in the graph goes straight back into a web viewer or an engine plugin.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | Splat points (as Splats Import makes them). |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | STRING | The written file, relative to the output folder. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Output File `filename` | string | `pcg/splats` | Output file under ComfyUI/output/ (.ply is added). |
 
 ---
 

@@ -120,6 +120,30 @@ All notable changes to this project are documented here. The format follows
   18 minutes on two CPU cores, its 4096² surface Wrangle from 170 to 62 seconds.
 
 ### Added
+- **Houdini 22 gaps, eleven nodes** (`nodes_h22.py`, tests in `test_h22.py` / `test_paint.mjs`):
+  - **Quad Remesh**: isotropic remesh, triangles paired into quads (most rectangular first), All Quads splits
+    every face into quads relaxed on the original surface; hard edges and borders kept.
+  - **Walk on Surface**: walkers stepping in the tangent plane and projected back, along a direction, a vector
+    field, the gradient of a float attribute (uphill / Descend, stopping at the top) or their own heading; trails or
+    end points.
+  - **PBD Solver**: cloth and ropes (extended PBD: stretch and bend distance constraints coloured into
+    Gauss-Seidel batches, pins, gravity, drag, ground plane, a static collider with thickness and friction); the
+    last frame and every frame as a geometry sequence.
+  - **Gaussian splats**: Splats Import (decodes a 3DGS .ply's log scale / logit opacity / wxyz rotation / SH into
+    scale, orient, opacity, Cd, sh_rest), Splats Export (the inverse, binary .ply), Splats Edit (transform with
+    orient and the SH bands rotated, box / sphere crop, opacity and scale cleans), Splats Render (EWA splatting
+    through a PCG camera, depth-sorted, view-dependent colour; IMAGE + COP with alpha and depth).
+  - **COP Ocean Foam**: Ocean's foam integrated over History seconds of the same waves with Decay, Breakup noise
+    and a cusp layer (History 0 = Ocean's foam). **COP Pond**: raindrops on still water, a tiling wave equation in
+    metres and seconds. Slump was already COP Thermal Erosion's Debris Source (layer / constant).
+  - **COP Paint**: brush strokes stored on the node (JSON) and rasterised onto layers with radius, hardness,
+    opacity, pressure and seven blend modes; a Paint dialog (`web/pcg_paint.js`) paints them over the input's
+    preview.
+  - **COP Import Mask**: a ComfyUI MASK into a COP layer (flipped once like COP Import), for masks from
+    segmentation nodes of other packs.
+  - **Example workflow `pcg_h22_new_nodes`** (docs: examples/pcg_h22_new_nodes.md): all of the above in one
+    graph, one column per topic, plus the IMAGE / MASK bridge for depth and segmentation packs (SAM 2, Depth
+    Anything); no model files, about a minute on the CPU. test_workflows runs it and checks each part.
 - **City Block (PCG)**: the modular city's generator as one node, a digital asset holding the network from the
   rules grid to the facade variants (Layout, Seed, Density, Min / Max Floors, Setback Floors / Min; an optional kit
   input, else it builds the kit). The network is stored in `data/city_block.json`, written by the same generator

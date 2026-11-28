@@ -75,10 +75,11 @@ SPECS = {
 #   g15    the nodes added after the pcg121 code review (nodes_sop3.py)
 #   g16    the Grunge maps and the Adjacency nodes (Houdini 22)
 #   g17    scene generation after SideFX Labs (lots, buildings, LODs, impostors, WFC)
+#   g18    the Houdini 22 gap nodes (Quad Remesh, Walk on Surface, PBD, splats, ocean foam, pond, COP Paint)
 def _merge():
     import importlib
     parts = [importlib.import_module(f".panel_specs_g{i}", __package__).SPECS
-             for i in range(1, 18)]
+             for i in range(1, 19)]
     for part in parts:
         dup = set(part) & set(SPECS)
         if dup:

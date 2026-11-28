@@ -2,7 +2,7 @@
 
 Statistics, import / export, sequences, devices and wrangles.
 
-28 nodes.
+29 nodes.
 
 [Back to the reference index](README.md)
 
@@ -18,6 +18,7 @@ Statistics, import / export, sequences, devices and wrangles.
 - [COP Histogram Plot (PCG)](#pcg-cophistogramplot) — Draws a layer's histogram as an image and outputs the raw bucket counts.
 - [COP Illegal Pixel (PCG)](#pcg-copillegalpixel) — Finds NaN, infinite or rule-matching pixels and fixes, highlights or isolates them.
 - [COP Import (PCG)](#pcg-copimport) — Converts a ComfyUI IMAGE into a COP image so it can enter a COP chain.
+- [COP Import Mask (PCG)](#pcg-copimportmask) — ComfyUI MASK into a COP layer: the bridge from segmentation nodes (SAM, background removal) to the COP chain.
 - [COP Info (PCG)](#pcg-copinfo) — Reports the torch and CUDA environment and, if an image is connected, its resolution, layers and backend.
 - [COP Light (PCG)](#pcg-coplight) — Lights an image using tangent-space normals with a directional or point light.
 - [COP Prefix Sum (PCG)](#pcg-copprefixsum) — Computes running sums of pixel values along U or V, or a 2D summed-area table.
@@ -441,6 +442,44 @@ This node flips the vertical axis once. ComfyUI and PIL put row 0 at the top, wh
 | Output Layer `layer` | string | `C` | Name of the layer that receives the image. |
 | Batch Index `batch_index` | int [0..4096] | 0 | Which image of the batch to import. Values beyond the batch size use the last image. |
 | Device `device` | menu | Auto | Compute backend for the layer. Auto uses the GPU if CUDA is available and the image has at least 256x256 pixels. NumPy is the CPU float32 path; Exact keeps float64 on the CPU, which is slowest but bit-identical to the geometry side. Options: Auto (`auto`), CPU (`cpu`), CUDA (`cuda`), NumPy (`numpy`), Exact (float64) (`exact`). |
+
+---
+
+### COP Import Mask (PCG)
+
+<a id="pcg-copimportmask"></a>
+
+`PCG_COPImportMask` · category `PCG/cop`
+
+ComfyUI MASK into a COP layer: the bridge from segmentation nodes (SAM, background removal) to the COP chain.
+
+Brings a ComfyUI MASK, as segmentation nodes, background removers and the mask editor give it, into the COP chain as a one-channel layer. Like COP Import it flips v once (a MASK's row 0 is the top of the picture, a COP's the bottom), so the mask lines up with an image imported from the same picture. With a **cop** wired the layer is added to it; the two must have the same resolution (COP Resize first otherwise).
+
+Use it with depth and segmentation nodes from other packs: their IMAGE outputs go in through COP Import, their MASK outputs through this node, and from there masks drive COP compositing, Paint, the terrain masks or Splat Map.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `mask` | MASK | A ComfyUI MASK (B, H, W). |
+| `cop` *(optional)* | COPIMAGE | Optional: the image to add the layer to. |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `cop` | COPIMAGE | The mask as a layer (with the cop's layers when one is wired). |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Layer `layer` | string | `mask` | Name of the layer. |
+| Batch Index `batch_index` | int [0..4096] | 0 | Which mask of a batch. |
+
+**Compared with Houdini**
+
+Copernicus imports masks as files or from other COP networks; this is the ComfyUI side of that, like COP Import for IMAGE.
 
 ---
 

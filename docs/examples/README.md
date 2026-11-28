@@ -23,6 +23,7 @@ Start with the tutorials: they are small (10 to 14 nodes), need no model files, 
 | [City block](pcg_sop_city_block.md) | 25 buildings from face operations and groups only: setbacks, window grids, shopfronts, trees. |
 | [Brick wall PBR](pcg_cop_brick_material.md) | A seamless brick texture set (albedo, normal, roughness, height, AO) with COP nodes. |
 | [Terrain maps](pcg_cop_terrain_maps.md) | Noise to eroded terrain to splat, albedo, lit and contour maps, all in COP. |
+| [Houdini 22 additions](pcg_h22_new_nodes.md) | Quad Remesh, Walk on Surface, PBD cloth, Gaussian splats (edit, render, .ply), ocean foam, pond, COP Paint, and the mask / image bridge for other node packs. |
 
 ## Production pipelines
 

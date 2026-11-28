@@ -2,7 +2,7 @@
 
 Nodes that move points without changing topology.
 
-16 nodes.
+17 nodes.
 
 [Back to the reference index](README.md)
 
@@ -17,6 +17,7 @@ Nodes that move points without changing topology.
 - [Lattice From Bound (PCG)](#pcg-latticefrombound) — Creates a grid of control points around the bounding box of the input, for use with Lattice.
 - [Magnet (PCG)](#pcg-magnet) — Transforms points inside the influence of a magnet geometry, weighted by falloff.
 - [Path Deform (PCG)](#pcg-pathdeform) — Bends geometry along a curve.
+- [PBD Solver (PCG)](#pcg-pbdsolver) — Cloth and ropes by position-based dynamics: stretch and bend constraints, pins, gravity, ground and a collider.
 - [Point Deform (PCG)](#pcg-pointdeform) — Deforms high-resolution geometry using the motion of a low-resolution point cloud.
 - [Soft Peak (PCG)](#pcg-softpeak) — Pushes a group of points along their normals, with nearby points following by a soft falloff.
 - [Soft Transform (PCG)](#pcg-softtransform) — Transforms a group of points and lets nearby points follow with a soft falloff.
@@ -435,6 +436,89 @@ A coarse curve gives a faceted bend; resample it for smooth results.
 | Twist `twist` | float [-36000.0..36000.0] | 0 | Extra rotation that grows to this many degrees at the curve's end. |
 | Up Vector `up_mode` | menu | Minimal Rotation | Minimal Rotation (the frame is carried along without twisting) or Constant (each frame faces the Up vector). Options: Minimal Rotation (`minimal_rotation`), Constant (`constant`). |
 | Up `up_x` `up_y` `up_z` | float | 0, 1, 0 | Up vector: the start of the frame (Minimal Rotation) or the direction every frame faces (Constant). |
+
+---
+
+### PBD Solver (PCG)
+
+<a id="pcg-pbdsolver"></a>
+
+`PCG_PBDSolver` · category `PCG/deform`
+
+Cloth and ropes by position-based dynamics: stretch and bend constraints, pins, gravity, ground and a collider.
+
+A light Vellum. Every edge of the input is a distance constraint (polylines are ropes, polygons cloth); bending is a distance constraint across every edge two faces share (and between a rope point and the point after next). Each substep integrates gravity and drag, predicts positions, projects the constraints (extended PBD: **Stiffness** is a real stiffness, so a huge value is inextensible and a small one stretches), resolves the ground plane and a static **collider** mesh (pushed out to **Thickness** along its surface normal, the sliding cut by **Friction**), and takes the velocities from the change in position.
+
+**Pin Points** do not move (a point group or expression); a point attribute `mass` sets the masses (1 by default) and a point `v` the starting velocity. The solve runs **Frames** frames at **FPS**, each in **Substeps** substeps of **Constraint Iterations** passes; more substeps are the usual cure for stretchy cloth. Outputs the last frame (with `v`) and the sequence of every frame (frame 0 is the input) for the Geometry Sequence nodes and the animation exports.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | Polylines (ropes) and / or polygons (cloth). |
+| `collider` *(optional)* | GEOMETRY | Optional static collision mesh. |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | The last frame, with v. |
+| `frames` | GEOSEQUENCE | Every frame as a geometry sequence. |
+| `report` | STRING | Points, constraints, pins, max strain, contacts. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Pin Points `pin_group` | string | *(empty)* | Points held still. |
+
+*Time*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Frames `frames` | int [0..] | 48 | Frames to simulate. |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| FPS `fps` | float [0.01..1000.0] | 24 | Frames per second (with Frames: the simulated time). |
+| Substeps `substeps` | int [1..1000] | 20 | Solver steps per frame. |
+| Constraint Iterations `iterations` | int [1..1000] | 4 | Constraint passes per substep. |
+
+*Constraints*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Stretch Stiffness `stretch_stiffness` | float [1e-06..] | 1e+09 | Stiffness of the edges; very large is inextensible. |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Bend Stiffness `bend_stiffness` | float [0.0..] | 50 | Stiffness of the bending constraints; 0 turns bending off. |
+
+*Forces*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Gravity `gravity` | float [-1000.0..1000.0] | -9.81 | Gravity along Y (m/s²). |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Drag `drag` | float [0.0..100.0] | 0.1 | Air drag (per second). |
+
+*Collisions*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Ground Plane `ground` | toggle | on | Collide with a ground plane. |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Ground Height `ground_height` | float | 0 | Height of the ground plane. *Disabled when ground is off.* |
+| Thickness `thickness` | float [0.0..100.0] | 0.01 | Distance kept from the ground and the collider. |
+| Friction `friction` | float [0.0..1.0] | 0.5 | How much sliding along a contact is stopped (0 slides freely, 1 sticks). |
+
+**Compared with Houdini**
+
+Vellum's cloth and hair in their simplest form: distance and bend constraints, pins, gravity, drag, ground and static colliders. No self-collision, pressure, tearing, attachment or glue constraints, no moving colliders; for those use Houdini and bring the result in as a sequence.
 
 ---
 

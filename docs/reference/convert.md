@@ -2,7 +2,7 @@
 
 Conversions between primitive types, volumes and other representations.
 
-7 nodes.
+8 nodes.
 
 [Back to the reference index](README.md)
 
@@ -13,6 +13,7 @@ Conversions between primitive types, volumes and other representations.
 - [From JSON (PCG)](#pcg-fromjson) — Builds points, boxes or curves, with attributes and groups, from a JSON text.
 - [Geo to JSON (PCG)](#pcg-geotojson) — Exports attributes of points, primitives or the detail as a JSON text.
 - [Import Mesh (PCG)](#pcg-importmesh) — Reads a mesh or point cloud file (OBJ, PLY, STL, GLB / glTF, LAS / LAZ) in pure Python.
+- [Splats Import (PCG)](#pcg-splatsimport) — Reads a 3D Gaussian Splatting .ply into usable splat attributes (scale, orient, opacity, colour, SH).
 - [Trace (PCG)](#pcg-trace) — Traces the iso-contours of an image into polyline curves.
 - [Volume Rasterize Attributes (PCG)](#pcg-volumerasterizeattribs) — Splats points into volumes: a density fog plus a kernel-weighted average of chosen point attributes.
 
@@ -234,6 +235,45 @@ The `mesh` input accepts an in-memory mesh from another 3D plugin by duck typing
 **Compared with Houdini**
 
 Combines the roles of Houdini's File SOP (formats, up axis, scale) and parts of Lidar Import (point cloud PLY); only OBJ, PLY, STL and GLB are supported.
+
+---
+
+### Splats Import (PCG)
+
+<a id="pcg-splatsimport"></a>
+
+`PCG_SplatsImport` · category `PCG/convert` · Houdini: GSplat Import / Export (3DGS .ply) (SOP)
+
+Reads a 3D Gaussian Splatting .ply into usable splat attributes (scale, orient, opacity, colour, SH).
+
+Splat trainers store every property raw: scale as a logarithm, opacity as a logit, rotation as a (w, x, y, z) quaternion, colour as spherical-harmonic coefficients. This node reads the file and decodes it into the attributes the plugin's splat nodes use: `scale` (three standard deviations), `orient` (quaternion x y z w, Houdini's order), `opacity` (0-1), `Cd` (the base colour) and `sh_rest` (the higher SH bands, for view-dependent colour).
+
+With a **geo** wired (raw points read by Import Mesh), that is decoded instead of the file. **Rotate** and **Uniform Scale** turn the whole cloud splat-correctly (orientations, sizes and the SH turn with it): clouds from COLMAP-based trainers usually come in upside down, Rotate X 180.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `geo` *(optional)* | GEOMETRY | Optional: raw splat points to decode instead of reading the file. |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | One point per splat with scale, orient, opacity, Cd, sh_rest. |
+| `report` | STRING | Splats, SH degree, mean opacity, median scale. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| File `filename` | string | `splats.ply` | The .ply (relative paths: ComfyUI's input folder). |
+| Rotate `rotate_x` `rotate_y` `rotate_z` | float [-360..360] | 0, 0, 0 | Rotation applied to the whole cloud (degrees). |
+| Uniform Scale `scale` | float [1e-06..] | 1 | Uniform scale applied to the whole cloud. |
+
+**Compared with Houdini**
+
+Houdini 21/22 reads splats with the GSplat SOPs into its own packed GSplat primitive; here they are ordinary points with attributes, so every point node works on them.
 
 ---
 

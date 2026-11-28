@@ -2,7 +2,7 @@
 
 Reaction-diffusion, fluids, solvers and other iterative image processes.
 
-7 nodes.
+9 nodes.
 
 [Back to the reference index](README.md)
 
@@ -11,6 +11,8 @@ Reaction-diffusion, fluids, solvers and other iterative image processes.
 - [COP Eikonal (PCG)](#pcg-copeikonal) — Solves the eikonal equation to give the arrival time (or geodesic distance) from seed pixels through a speed field.
 - [COP Flow Solve (PCG)](#pcg-copflowsolve) — Projects a 2-channel velocity layer to be divergence-free, or runs a stable-fluids simulation that advects density layers.
 - [COP Ocean (PCG)](#pcg-copocean) — Evaluates an FFT ocean surface (Tessendorf) into height, displacement, normal and foam layers.
+- [COP Ocean Foam (PCG)](#pcg-copoceanfoam) — Accumulated ocean foam: whitecaps that linger behind the crests that made them.
+- [COP Pond (PCG)](#pcg-coppond) — Rain falling on still water: expanding ripple rings, tiling height and normal maps.
 - [COP Reaction Diffusion (PCG)](#pcg-copreactiondiffusion) — Runs a reaction-diffusion simulation (Gray-Scott, multi-scale Turing or Maginu) for a number of steps.
 - [COP Ripple (PCG)](#pcg-copripple) — Simulates 2D waves with a leapfrog wave-equation solver.
 - [COP Solve Poisson (PCG)](#pcg-copsolvepoisson) — Solves the Poisson equation on the image.
@@ -192,6 +194,137 @@ If `cop` is connected, layers are added to it and its resolution is used; otherw
 **Compared with Houdini**
 
 One node replaces Houdini's Ocean Spectrum and Ocean Evaluate pair. The TMA directional spread is Hasselmann with Horvath's swell term; the sign handling of Swell (negative adds against-wind waves) is chosen by the plugin because the documentation is not specific.
+
+---
+
+### COP Ocean Foam (PCG)
+
+<a id="pcg-copoceanfoam"></a>
+
+`PCG_COPOceanFoam` · category `PCG/cop`
+
+Accumulated ocean foam: whitecaps that linger behind the crests that made them.
+
+The Ocean node's foam is instantaneous: it shows where the surface is being compressed right now. Real whitecaps linger and fade. This node evaluates the same waves (same spectrum parameters and seed as Ocean) at earlier times, **History** seconds back in **Step** increments, and integrates the fresh foam with an exponential **Decay**: foam builds up where crests break and trails off behind them.
+
+The foam lives in the rest (undisplaced) space, so displacing a mesh with Ocean's `_disp` layer moves the foam along with the crests. **Breakup** multiplies by a tiling noise **Breakup Scale** metres across and re-thresholds, tearing the foam sheets into streaks. With History 0 the result is exactly Ocean's foam.
+
+Layers: `foam` (accumulated, 0-1), `foam_fresh` (the instantaneous foam) and `foam_cusp` (where the crest folds over itself, J < 0: where spray starts).
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `cop` *(optional)* | COPIMAGE | Optional: layers are added to it (its resolution is used). |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `cop` | COPIMAGE | foam, foam_fresh, foam_cusp. |
+| `report` | STRING | Steps, foam coverage, fresh coverage, cusp share. |
+
+**Parameters**
+
+*Spectrum*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Grid Size `size` | float [0.01..] | 100 | Width of the ocean patch in metres (as Ocean). |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Wind Speed `wind_speed` | float [0.01..100] | 12 | Wind speed (m/s). |
+| Wind Direction `wind_direction` | float [-360..360] | 0 | Wind direction (degrees). |
+| Amplitude `amplitude` | float [0..1] | 0.00088 | Spectrum amplitude. |
+| Directional Bias `align` | float [0..32] | 2 | How strongly waves align with the wind. |
+| Cutoff `small_cut` | float [0..100] | 0.1 | Shortest waves kept (m). |
+| Time `time` | float | 0 | Time (s). |
+| Chop `choppiness` | float [0..10] | 1 | Horizontal displacement scale. |
+| Seed `rand_seed` | int [0..] | 0 | Same seed as Ocean for the same waves. |
+
+*Foam*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Foam Threshold `threshold` | float [0.001..2] | 0.3 | Compression at which foam starts (as Ocean's Foam Threshold). |
+| History (s) `history` | float [0.0..600.0] | 4 | How many seconds of earlier waves are integrated (0: Ocean's instantaneous foam). |
+| Step (s) `step` | float [0.001..10.0] | 0.25 | Time between the evaluations (s). |
+| Decay (s) `decay` | float [0.001..600.0] | 2 | How long foam lingers (s): the time it takes to fade to about a third. |
+| Generation `generation` | float [0.0..100.0] | 1 | How fast breaking crests make foam. |
+| Breakup `breakup` | float [0.0..1.0] | 0 | How much the noise tears the foam (0: off). |
+| Breakup Scale (m) `breakup_scale` | float [0.01..] | 4 | Size of the breakup noise (m). *Disabled when breakup = 0.* |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Output Layer `out_layer` | string | `foam` | Name of the foam layer (fresh and cusp get suffixes). |
+| Resolution `resolution_x` `resolution_y` | int [1..16384] | 512, 512 | Resolution without an input image. |
+
+**Compared with Houdini**
+
+Houdini 22 splits the ocean into spectrum, evaluation and foam tools; foam in Houdini is usually particles from a FLIP / whitewater sim or the Ocean Evaluate cusp mask. This is a 2D foam map integrated over the spectrum's own history, no simulation.
+
+---
+
+### COP Pond (PCG)
+
+<a id="pcg-coppond"></a>
+
+`PCG_COPPond` · category `PCG/cop`
+
+Rain falling on still water: expanding ripple rings, tiling height and normal maps.
+
+A 2D wave equation on a tiling grid **Size** metres wide, in physical units: raindrops land at random places and times (**Rain Rate** drops per square metre per second, the same seed giving the same rain), each a small dent (**Drop Radius**, **Drop Depth**) that sends out a ring travelling at **Wave Speed** and fading with **Damping**. The pond is simulated from 0 to **Time**, so an animation is the same pond at successive Times (plug the Frame node's time in).
+
+Layers: `pond` (height in metres) and `pond_N` (tangent-space normal, as Ocean's). Add the height to an ocean or use the normal on a puddle mask for wet streets.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `cop` *(optional)* | COPIMAGE | Optional: layers are added to it (its resolution is used). |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `cop` | COPIMAGE | pond and pond_N. |
+| `report` | STRING | Steps, drops, time step, max height. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Size (m) `size` | float [0.01..] | 4 | Width of the patch (m). |
+| Time (s) `time` | float [0.0..10000.0] | 2 | Simulated time (s). |
+
+*Rain*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Rain Rate `rain_rate` | float [0.0..] | 4 | Drops per m² per second. |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Drop Radius (m) `drop_radius` | float [0.0001..100.0] | 0.02 | Radius of a drop's dent (m). |
+| Drop Depth (m) `drop_depth` | float [0.0..100.0] | 0.004 | Depth of a drop's dent (m). |
+
+*Water*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Wave Speed (m/s) `wave_speed` | float [0.001..100.0] | 0.35 | Speed of the rings (m/s). |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Damping `damping` | float [0.0..100.0] | 0.8 | How fast the rings fade (per second). |
+| Seed `rand_seed` | int [0..] | 0 | Which rain. |
+| Output Layer `out_layer` | string | `pond` | Name of the height layer (the normal gets _N). |
+| Resolution `resolution_x` `resolution_y` | int [1..16384] | 512, 512 | Resolution without an input image. |
+
+**Compared with Houdini**
+
+Matches the rain-on-water use of Houdini's ripple / pond tools. Ripple (COP) remains the step-based solver with sources and walls.
 
 ---
 

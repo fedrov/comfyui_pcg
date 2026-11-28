@@ -2,7 +2,7 @@
 
 Connectivity, edges, paths and other structural queries and edits.
 
-12 nodes.
+13 nodes.
 
 [Back to the reference index](README.md)
 
@@ -17,6 +17,7 @@ Connectivity, edges, paths and other structural queries and edits.
 - [PolyCut (PCG)](#pcg-polycut) — Cuts polygons and polylines along their edges into open polylines, by point group, point attribute threshold, or edge rules.
 - [PolySplit (PCG)](#pcg-polysplit) — Splits polygons along a path of points and edge positions.
 - [PolyStitch (PCG)](#pcg-polystitch) — Welds and stitches the seams between patches of different resolution so both sides share the same points.
+- [Quad Remesh (PCG)](#pcg-quadremesh) — A quad mesh of even edges over any surface: remesh, pair triangles into quads, split into all quads, relax.
 - [Rewire Vertices (PCG)](#pcg-rewirevertices) — Reconnects vertices to different points according to an integer attribute.
 - [Tri Divide (PCG)](#pcg-tridivide) — Triangulates the selected faces and subdivides them until edges and areas are below limits, without creating T-points.
 - [Unsubdivide (PCG)](#pcg-unsubdivide) — Reverses Catmull-Clark subdivision by a given number of levels.
@@ -411,6 +412,61 @@ Boundary points closer than the tolerance are welded. With snapping on, the rema
 | Group `group` | string | *(empty)* | Primitive group pattern restricting which primitives are stitched. |
 | Tolerance `tolerance` | float [0.0..] | 0.001 | Maximum distance for welding and for snapping onto edges. |
 | Snap to Boundary Edges `snap` | toggle | on | Snap the remaining boundary points onto other patches' boundary edges and insert them into those edges. |
+
+---
+
+### Quad Remesh (PCG)
+
+<a id="pcg-quadremesh"></a>
+
+`PCG_QuadRemesh` · category `PCG/topology` · Houdini: Quad Remesh (SOP)
+
+A quad mesh of even edges over any surface: remesh, pair triangles into quads, split into all quads, relax.
+
+Rebuilds a surface as quads, the way a modeller would want it for subdivision, cloth or UVs. Three passes:
+
+1. An isotropic triangle remesh (the same as Remesh) at the pairing length: twice **Target Edge Length** with *All Quads*, the target otherwise, keeping edges sharper than **Feature Angle** and, with *Keep Boundary*, the border.
+2. Pairing: every edge between two triangles is scored by the quad the two would make (the worst corner's distance from 90 degrees, and the fold between them); the best pairs are joined first, each triangle once, up to **Max Corner Error**. What is left stays a triangle.
+3. *All Quads*: every face is split into quads round its centre (a point on every edge, shared with the neighbour), so nothing but quads is left, and the new points are relaxed (**Smooth Iterations**) and projected back onto the original surface. Feature and border points stay put.
+
+The report gives the quad share, how much of the remesh paired up, the mean edge length and the largest distance from the original surface. Only positions are carried over: unwrap or transfer attributes afterwards.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | The surface to rebuild (polygons). |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | The quad mesh. |
+| `report` | STRING | Faces, quads, triangles, quad and pairing share, mean edge length, max surface distance. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Target Edge Length `target_length` | float [0.0..] | 0 | Edge length of the result; 0 takes the input's mean edge length. |
+| All Quads `all_quads` | toggle | on | Split every face into quads (no triangles); off leaves the paired quads and the triangles that did not pair. |
+
+*Advanced*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Remesh Iterations `iterations` | int [0..100] | 6 | Remesh passes before pairing. |
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Feature Angle `feature_angle` | float [0.0..180.0] | 45 | Edges with a dihedral angle above this stay as edges of the result (and their points do not slide). |
+| Keep Boundary `keep_boundary` | toggle | on | Keep open borders where they are. |
+| Max Corner Error `max_corner_error` | float [0.0..90.0] | 40 | A triangle pair becomes a quad only when each corner is within this many degrees of a right angle. |
+| Smooth Iterations `smooth_iterations` | int [0..100] | 4 | Relaxation passes on the surface after the quad split (All Quads). *Disabled when all_quads is off.* |
+
+**Compared with Houdini**
+
+Houdini's Quad Remesh drives a field-aligned quad mesher (Instant Meshes style) with guides and density controls. This node is the classic quad-dominant route (remesh, pair, split, relax): the edges are even and every face is a quad, but the edge flow follows the remesh rather than curvature directions, and there are no guide curves.
 
 ---
 

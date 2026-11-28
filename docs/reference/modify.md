@@ -2,7 +2,7 @@
 
 Modeling operations: extrude, bevel, boolean, clip, fuse, remesh, subdivide and friends.
 
-77 nodes.
+79 nodes.
 
 [Back to the reference index](README.md)
 
@@ -68,6 +68,7 @@ Modeling operations: extrude, bevel, boolean, clip, fuse, remesh, subdivide and 
 - [Shrinkwrap (PCG)](#pcg-shrinkwrap) — Wraps geometry in a single closed manifold shell by rolling a sphere over it from outside.
 - [Smooth (PCG)](#pcg-smooth) — Applies Laplacian smoothing to points and other attributes.
 - [Sort (PCG)](#pcg-sort) — Reorders points and primitives by position, attribute, expression or other criteria without changing the shape.
+- [Splats Edit (PCG)](#pcg-splatsedit) — Moves, turns, scales, crops and cleans Gaussian splats.
 - [Split (PCG)](#pcg-split) — Splits geometry into the part in a group and the part outside it.
 - [Subdivide (PCG)](#pcg-subdivide) — Subdivides polygon meshes with Catmull-Clark, Loop or bilinear schemes.
 - [Switch (PCG)](#pcg-switch) — Passes through one of up to eight inputs, chosen by index or expression, evaluating only the selected branch.
@@ -85,6 +86,7 @@ Modeling operations: extrude, bevel, boolean, clip, fuse, remesh, subdivide and 
 - [Voronoi Cluster (PCG)](#pcg-voronoicluster) — Groups Voronoi pieces into larger clusters and optionally glues each cluster into one piece.
 - [Voronoi Fracture (PCG)](#pcg-voronoifracture) — Cuts geometry into pieces around seed points, with interior caps, piece names and attributes.
 - [Voronoi Split (PCG)](#pcg-voronoisplit) — Cuts a surface along the Voronoi cell borders of the cell points.
+- [Walk on Surface (PCG)](#pcg-walkonsurface) — Points walk across a surface along a direction, a field or a gradient, leaving trails.
 
 ## Nodes
 
@@ -3378,6 +3380,60 @@ The four Enable switches (vector/center, proximity point, attribute/expression, 
 
 ---
 
+### Splats Edit (PCG)
+
+<a id="pcg-splatsedit"></a>
+
+`PCG_SplatsEdit` · category `PCG/modify` · Houdini: GSplat Transform / Crop / Clean (SOP)
+
+Moves, turns, scales, crops and cleans Gaussian splats.
+
+Transforms splats correctly: positions, orientations (the rotation composed onto `orient`), sizes (`scale` times the uniform scale) and the view-dependent colour (the SH bands rotated, so a highlight seen from the left is still seen from the left of the turned object). **Crop** keeps the splats inside (or, with *Keep Outside*, outside) a box or a sphere; **Min Opacity** drops faint floaters and **Max Scale** the huge background blobs trainers leave around a scene.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | Splat points. |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | The edited splats. |
+| `report` | STRING | Splats kept and removed. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Translate `tx` `ty` `tz` | float | 0, 0, 0 | Translation. |
+| Rotate `rx` `ry` `rz` | float [-360..360] | 0, 0, 0 | Rotation (degrees, XYZ order). |
+| Uniform Scale `uniform_scale` | float [1e-06..] | 1 | Uniform scale. |
+
+*Crop*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Crop `crop` | menu | None | None, Box or Sphere. Options: None (`none`), Box (`box`), Sphere (`sphere`). |
+| Center `center_x` `center_y` `center_z` | float | 0, 0, 0 | Centre of the crop shape. *Hidden when crop = none.* |
+| Size `size_x` `size_y` `size_z` | float [0.0..] | 1, 1, 1 | Box size. *Hidden when crop ≠ box.* |
+| Radius `radius` | float [0.0..] | 1 | Sphere radius. *Hidden when crop ≠ sphere.* |
+| Keep Outside `invert` | toggle | off | Keep the splats outside the shape. *Hidden when crop = none.* |
+
+*Clean*
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Min Opacity `min_opacity` | float [0.0..1.0] | 0 | Drop splats fainter than this. |
+| Max Scale `max_scale` | float [0.0..] | 0 | Drop splats whose largest axis is longer than this (0: no limit). |
+
+**Compared with Houdini**
+
+Covers GSplat Transform / Crop / Clean style editing. Unlike the plain Transform node, it rotates orient and the spherical harmonics too.
+
+---
+
 ### Split (PCG)
 
 <a id="pcg-split"></a>
@@ -4183,5 +4239,54 @@ With **Use Weight**, the cell points can be weighted by a point attribute, using
 **Compared with Houdini**
 
 Weight Attribute, Method and Offset follow Houdini's Voronoi Split.
+
+---
+
+### Walk on Surface (PCG)
+
+<a id="pcg-walkonsurface"></a>
+
+`PCG_WalkOnSurface` · category `PCG/modify` · Houdini: Walk on Surface (SOP)
+
+Points walk across a surface along a direction, a field or a gradient, leaving trails.
+
+Each start point walks over the **surface**, every step taken in the surface's tangent plane and projected back onto it, so a walker never leaves the surface (on a sphere a straight heading traces a great circle). The direction of each step:
+
+- *Constant Direction*: the **Direction** vector, flattened into the tangent plane.
+- *Vector Attribute*: a vector attribute on the surface (point attributes interpolated across the face, prim attributes per face): a comb or flow field.
+- *Attribute Gradient*: the surface gradient of a float point attribute, uphill, or downhill with **Descend**: rivers running down a height, paths climbing it. A walker stops at the top (bottom).
+- *Start Point Heading*: each start point's own vector attribute, carried along the surface.
+
+**Step Size** is in scene units, **Max Steps** caps the walk. *Trails* outputs one polyline per walker (point attribute `step`, prim attributes `walker` and `walked`, the path length); *End Points* outputs where each walker stopped, with `walked`. The start points' attributes are copied onto the output.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `surface` | GEOMETRY | The surface to walk on (polygons). |
+| `starts` | GEOMETRY | Where the walkers start (projected onto the surface first). |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | Trails (polylines) or end points. |
+| `report` | STRING | Walkers, output points and prims. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Direction `mode` | menu | Constant Direction | What steers the walk: a constant direction, a vector field on the surface, the gradient of a float attribute, or each start point's heading. Options: Constant Direction (`direction`), Vector Attribute (`attribute`), Attribute Gradient (`gradient`), Start Point Heading (`start`). |
+| Direction `dir_x` `dir_y` `dir_z` | float | 1, 0, 0 | Direction (Constant Direction). *Hidden when mode ≠ direction.* |
+| Attribute `attribute` | string | *(empty)* | The surface's vector attribute (Vector Attribute), float point attribute (Attribute Gradient), or the start points' heading attribute. *Hidden when mode = direction.* |
+| Descend `descend` | toggle | off | Attribute Gradient: walk downhill instead of uphill. *Hidden when mode ≠ gradient.* |
+| Step Size `step` | float [1e-06..] | 0.1 | Length of one step. |
+| Max Steps `steps` | int [1..] | 50 | Most steps a walker takes. |
+| Output `output` | menu | Trails | Trails (one polyline per walker) or End Points. Options: Trails (`trails`), End Points (`points`). |
+
+**Compared with Houdini**
+
+Houdini has no single SOP of this name; it is the usual Solver / VEX loop (xyzdist + primuv, step, project) packaged as a node, close to what Labs' Walk on Surface style tools and the curve-growth recipes do.
 
 ---

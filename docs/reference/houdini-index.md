@@ -118,6 +118,8 @@ Which comfyui_pcg node to use for a given Houdini SOP or Copernicus COP. *Equiva
 | Group Range | [Group Create (PCG)](group.md#pcg-groupcreate) | equivalent |
 | Group Rename | [Attribute Rename (PCG)](attribute.md#pcg-attribrename) | equivalent |
 | Group Transfer | [Attribute Transfer (PCG)](attribute.md#pcg-attribtransfer) | equivalent |
+| GSplat Import / Export (3DGS .ply) | [Splats Import (PCG)](convert.md#pcg-splatsimport) | equivalent |
+| GSplat Transform / Crop / Clean | [Splats Edit (PCG)](modify.md#pcg-splatsedit) | equivalent |
 | HeightField Scatter | [Scatter from Map (PCG)](scatter.md#pcg-scatterfrommap) | equivalent |
 | HeightField Tile Splice | [COP HeightField Tile Splice (PCG)](cop-utility.md#pcg-coptilesplice) | equivalent |
 | HeightField Tile Split | [COP HeightField Tile Split (PCG)](cop-utility.md#pcg-coptilesplit) | equivalent |
@@ -178,6 +180,7 @@ Which comfyui_pcg node to use for a given Houdini SOP or Copernicus COP. *Equiva
 | PolyWire | [PolyWire (PCG)](generate.md#pcg-polywire) | equivalent |
 | Primitive | [Primitive (PCG)](modify.md#pcg-primitive) | equivalent |
 | Primitive Split | [Primitive Split (PCG)](modify.md#pcg-primitivesplit) | equivalent |
+| Quad Remesh | [Quad Remesh (PCG)](topology.md#pcg-quadremesh) | equivalent |
 | Ray | [Ray (PCG)](modify.md#pcg-ray) | equivalent |
 | Refine | [Refine (PCG)](modify.md#pcg-refine) | equivalent |
 | Remesh | [Remesh (PCG)](modify.md#pcg-remesh) | equivalent |
@@ -316,6 +319,7 @@ Which comfyui_pcg node to use for a given Houdini SOP or Copernicus COP. *Equiva
 | Volume Wrangle | [Volume Wrangle (PCG)](modify.md#pcg-volumewrangle) | equivalent |
 | Voronoi Fracture | [Voronoi Fracture (PCG)](modify.md#pcg-voronoifracture) | equivalent |
 | Voronoi Split | [Voronoi Split (PCG)](modify.md#pcg-voronoisplit) | equivalent |
+| Walk on Surface | [Walk on Surface (PCG)](modify.md#pcg-walkonsurface) | equivalent |
 | Wireframe | [PolyWire (PCG)](generate.md#pcg-polywire) | equivalent |
 
 ## Copernicus (COP)

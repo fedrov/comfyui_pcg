@@ -239,7 +239,7 @@ tmpd2 = tempfile.mkdtemp(prefix="pcg_wf_")
 paths = MW.main(tmpd)
 paths2 = MW.main(tmpd2)
 check(f"all {len(paths)} workflows generated, regenerating is byte-identical",
-      len(paths) == len(MW.WORKFLOWS) == 17 and all(open(a, "rb").read() == open(b, "rb").read()
+      len(paths) == len(MW.WORKFLOWS) == 18 and all(open(a, "rb").read() == open(b, "rb").read()
                               for a, b in zip(paths, paths2)))
 import json                                              # noqa: E402
 wfs = {os.path.basename(p)[:-5]: json.load(open(p, encoding="utf-8"))
@@ -304,11 +304,12 @@ class _Img:
         return ()
 
 
-def run(name):
+def run(name, extra=None):
     api = MW.ui_to_api(wfs[name])
     classes = dict(MAP)
     classes["PreviewImage"] = _Img
     classes["SaveImage"] = _Img
+    classes.update(extra or {})
     IMGS.clear()
     old = os.getcwd()
     os.chdir(tmpd)
@@ -591,6 +592,76 @@ else:
                   and abs(A(cp, "P")[:, 1].max() - 3.0) < 1e-4
                   and abs(A(ring, "P")[:, 1].mean() - 3.0) < 1e-4
                   and abs(np.hypot(A(cp, "P")[:, 0], A(cp, "P")[:, 2]).mean() - 4.0) < 0.3)
+
+# ═══════════════════════════════════════════════════ 6. Houdini 22 additions
+class _Load:
+    """Load Image stand-in: a gradient picture and a round mask (a segmentation result's shape)."""
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {}}
+    RETURN_TYPES = ("IMAGE", "MASK")
+    FUNCTION = "run"
+
+    def run(self, image=None, upload=None):
+        yy, xx = np.mgrid[0:240, 0:320] / 240.0
+        img = np.stack([xx / 1.34, yy, 0.5 + 0 * xx], -1)[None].astype(np.float32)
+        m = (((xx - 0.6) ** 2 + (yy - 0.4) ** 2) < 0.06).astype(np.float32)[None]
+        return (img, m)
+
+
+nm = "pcg_h22_new_nodes"
+wf = wfs[nm]
+check("Houdini 22 workflow: every new node used", {"PCG_QuadRemesh", "PCG_WalkOnSurface", "PCG_PBDSolver",
+      "PCG_SplatsEdit", "PCG_SplatsRender", "PCG_SplatsExport", "PCG_COPOceanFoam", "PCG_COPPond", "PCG_COPPaint",
+      "PCG_COPImportMask"} <= {n["type"] for n in wf["nodes"]})
+check("  no model files: PCG nodes + Load / Preview Image only", all(n["type"].startswith("PCG_") or n["type"] in
+      ("PreviewImage", "LoadImage", "Note") for n in wf["nodes"]))
+if torch is None or os.environ.get("PCG_TEST_QUICK"):
+    print("  (no torch / PCG_TEST_QUICK: not executed)")
+else:
+    api, res, byt, dt = run(nm, {"LoadImage": _Load})
+    check(f"runs ({len(api)} nodes, {dt:.1f} s)", True)
+    prev = [im for p, im in IMGS if p is None]
+    check("  six previews, none empty", len(prev) == 6 and all(float(np.asarray(i).std()) > 0.03 for i in prev),
+          [round(float(np.asarray(i).std()), 3) for i in prev])
+
+    def out(title):
+        return res[title_of(nm, title)[0]][0]
+    q = out("Quad Remesh (all quads)")
+    check("  Quad Remesh: all quads", set(q.prim_sizes().tolist()) == {4} and q.nprims > 1000, q.nprims)
+    wk = out("Walk downhill")
+    Pw = A(wk, "P")
+    hw_ = np.sin(3 * Pw[:, 0]) * np.cos(2 * Pw[:, 2]) + Pw[:, 1]
+    first = A(wk, "step")[:, 0] == 0
+    ends = np.r_[np.nonzero(first)[0][1:] - 1, len(Pw) - 1]
+    check("  Walk on Surface: 60 trails on the sphere, each ending lower than it started",
+          wk.nprims == 60 and np.abs(np.linalg.norm(Pw, axis=1) - 1).max() < 0.01
+          and (hw_[ends] < hw_[first]).all(), (wk.nprims, float(np.abs(np.linalg.norm(Pw, axis=1) - 1).max())))
+    cl = out("PBD Solver (cloth)")
+    dd = np.linalg.norm(A(cl, "P") - [0, 0.5, 0], axis=1)
+    check("  PBD: the cloth drapes the ball (nothing inside it) and rests on the ground", dd.min() > 0.495
+          and abs(A(cl, "P")[:, 1].min() - 0.01) < 1e-4 and abs(A(cl, "P")[:, 1].max() - 1.01) < 0.01,
+          (round(float(dd.min()), 4), round(float(A(cl, "P")[:, 1].max()), 4)))
+    sp = out("Tilt, crop a bite")
+    check("  Splats Edit: the bite is gone (no splat within the crop sphere)",
+          np.linalg.norm(A(sp, "P") - [1, 0, 0], axis=1).min() > 0.45 and 15000 < sp.npoints < 20000, sp.npoints)
+    ply = os.path.join(tmpd, "output", "pcg", "h22_splats.ply")
+    from comfyui_pcg.geo import meshio as _mio, splats as _spl
+    back = _spl.decode(_mio.load(ply)[0])[0] if os.path.exists(ply) else None
+    check("  Splats Export: the .ply reads back to the same splats", back is not None
+          and np.allclose(A(back, "P"), A(sp, "P"), atol=1e-6), ply)
+    pm = out("COP Paint (strokes)")
+    check("  Paint: the strokes made a mask layer and coloured C", "mask" in pm and getn(pm, "mask").max() == 1
+          and getn(pm, "mask").min() == 0)
+    dm = out("Dim outside the mask")
+    C_, sg = getn(dm, "C"), getn(dm, "seg")[..., 0]
+    check("  bridge: the mask lines up with the image (inside kept, outside dimmed to a quarter)",
+          sg.sum() > 1000 and np.allclose(C_[sg == 1], getn(out("IMAGE -> COP"), "C")[sg == 1], atol=1e-5)
+          and np.allclose(C_[sg == 0], 0.25 * getn(out("IMAGE -> COP"), "C")[sg == 0], atol=1e-5))
+    # COP row 0 is the bottom: the mask centred 0.4 from the picture's top is 0.6 from the COP's bottom
+    ys = np.nonzero(sg.any(1))[0]
+    check("  ... and is the right way up (centre 0.6 of the height from the COP's bottom row)",
+          abs((ys.min() + ys.max()) / 2 / 240 - 0.6) < 0.02, (int(ys.min()), int(ys.max())))
 
 import shutil                                             # noqa: E402
 for _d in (tmpd, tmpd2):

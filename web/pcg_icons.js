@@ -3130,6 +3130,10 @@ export const NODE_GLYPH = {
   COPSpaceTransformWithAdjacency: "adjacency",
   // scene generation (after SideFX Labs)
   LotSubdivision: "lot_subdiv", BuildingGenerator: "building_gen", CityBlock: "building_gen", LODCreate: "lod_create",
+  // Houdini 22 gaps (nodes_h22.py)
+  QuadRemesh: "remesh_grid", WalkOnSurface: "tangent_field", PBDSolver: "ballistic",
+  SplatsImport: "gi_splats", SplatsExport: "gi_splats", SplatsEdit: "gi_splats", SplatsRender: "gi_splats",
+  COPOceanFoam: "sv_ocean", COPPond: "sv_ripple", COPPaint: "fx_feather", COPImportMask: "cop_in",
   ImpostorTextures: "impostor", COPWFC: "wfc", TreeGenerator: "lsystem", LeafCardTexture: "lsystem",
   COPTuringPatterns: "fx_turingpat", COPHeatDistortByLayer: "fx_heatlayer",
   COPChromaticAberration: "fx_chroma_ab", COPHeatDistort: "fx_heat",

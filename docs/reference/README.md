@@ -1,6 +1,6 @@
 # Node reference
 
-All 533 nodes of comfyui_pcg, generated from the code by `docs/build_docs.py` (parameter names, types, defaults and menu options are always current).
+All 544 nodes of comfyui_pcg, generated from the code by `docs/build_docs.py` (parameter names, types, defaults and menu options are always current).
 
 In the parameter tables, the first column is the label shown in the node's panel followed by the input's internal name (the name used in saved workflows, relative references and `ch()` expressions). *Hidden when* / *Disabled when* repeat the panel's own rules.
 
@@ -14,19 +14,19 @@ Primitives, curves, terrain and other nodes that create geometry from nothing.
 
 Modeling operations: extrude, bevel, boolean, clip, fuse, remesh, subdivide and friends.
 
-[Blast (PCG)](modify.md#pcg-blast), [Blast by Attribute (PCG)](modify.md#pcg-blastbyattribute), [Boolean (PCG)](modify.md#pcg-boolean), [Boolean Fracture (PCG)](modify.md#pcg-booleanfracture), [Bound (PCG)](modify.md#pcg-bound), [Carve (PCG)](modify.md#pcg-carve), [Circle from Edges (PCG)](modify.md#pcg-circlefromedges), [Circle Spline (PCG)](modify.md#pcg-circlespline), [Clean (PCG)](modify.md#pcg-clean), [Clip (PCG)](modify.md#pcg-clip), [Convert (PCG)](modify.md#pcg-convert), [Convex Decompose (PCG)](modify.md#pcg-convexdecompose), [Convex Hull (PCG)](modify.md#pcg-convexhull), [Crease (PCG)](modify.md#pcg-crease), [Curve Fillet (PCG)](modify.md#pcg-curvefillet), [Curve Intersect (PCG)](modify.md#pcg-curveintersect), [Delete (PCG)](modify.md#pcg-delete), [Dissolve (PCG)](modify.md#pcg-dissolve), [Divide (PCG)](modify.md#pcg-divide), [Edge Collapse (PCG)](modify.md#pcg-edgecollapse), [Edge Divide (PCG)](modify.md#pcg-edgedivide), [Edge Equalize (PCG)](modify.md#pcg-edgeequalize), [Edge Straighten (PCG)](modify.md#pcg-edgestraighten), [Ends (PCG)](modify.md#pcg-ends), [Exploded View (PCG)](modify.md#pcg-explodedview), [Extract Transform (PCG)](modify.md#pcg-extracttransform), [Facet (PCG)](modify.md#pcg-facet), [Fracture Detail (PCG)](modify.md#pcg-fracturedetail), [Fuse (PCG)](modify.md#pcg-fuse), [Intersection Analysis (PCG)](modify.md#pcg-intersectionanalysis), [Join (PCG)](modify.md#pcg-join), [LOD Create (PCG)](modify.md#pcg-lodcreate), [Loop Cut (PCG)](modify.md#pcg-loopcut), [Match Axis (PCG)](modify.md#pcg-matchaxis), [Match Size (PCG)](modify.md#pcg-matchsize), [Merge (PCG)](modify.md#pcg-merge), [Mirror (PCG)](modify.md#pcg-mirror), [Peak (PCG)](modify.md#pcg-peak), [Point Jitter (PCG)](modify.md#pcg-pointjitter), [Point Split (PCG)](modify.md#pcg-pointsplit), [Poly Bridge (PCG)](modify.md#pcg-polybridge), [PolyBevel (PCG)](modify.md#pcg-polybevel), [PolyDoctor (PCG)](modify.md#pcg-polydoctor), [PolyExpand2D (PCG)](modify.md#pcg-polyexpand2d), [PolyExtrude (PCG)](modify.md#pcg-polyextrude), [PolyFill (PCG)](modify.md#pcg-polyfill), [PolyPath (PCG)](modify.md#pcg-polypath), [PolyReduce (PCG)](modify.md#pcg-polyreduce), [PolySpline (PCG)](modify.md#pcg-polyspline), [Primitive (PCG)](modify.md#pcg-primitive), [Primitive Split (PCG)](modify.md#pcg-primitivesplit), [Ray (PCG)](modify.md#pcg-ray), [Refine (PCG)](modify.md#pcg-refine), [Remesh (PCG)](modify.md#pcg-remesh), [Remesh to Grid (PCG)](modify.md#pcg-remeshtogrid), [Resample (PCG)](modify.md#pcg-resample), [Reverse (PCG)](modify.md#pcg-reverse), [Shrinkwrap (PCG)](modify.md#pcg-shrinkwrap), [Smooth (PCG)](modify.md#pcg-smooth), [Sort (PCG)](modify.md#pcg-sort), [Split (PCG)](modify.md#pcg-split), [Subdivide (PCG)](modify.md#pcg-subdivide), [Switch (PCG)](modify.md#pcg-switch), [Switch-If (PCG)](modify.md#pcg-switchif), [Thicken (PCG)](modify.md#pcg-thicken), [Transform (PCG)](modify.md#pcg-transform), [Transform by Attribute (PCG)](modify.md#pcg-transformbyattrib), [Triangulate 2D (PCG)](modify.md#pcg-triangulate2d), [Volume Blur (PCG)](modify.md#pcg-volumeblur), [Volume Mix (PCG)](modify.md#pcg-volumemix), [Volume Resample (PCG)](modify.md#pcg-volumeresample), [Volume Reshape SDF (PCG)](modify.md#pcg-volumereshapesdf), [Volume Smooth SDF (PCG)](modify.md#pcg-volumesmoothsdf), [Volume Wrangle (PCG)](modify.md#pcg-volumewrangle), [Voronoi Cluster (PCG)](modify.md#pcg-voronoicluster), [Voronoi Fracture (PCG)](modify.md#pcg-voronoifracture), [Voronoi Split (PCG)](modify.md#pcg-voronoisplit)
+[Blast (PCG)](modify.md#pcg-blast), [Blast by Attribute (PCG)](modify.md#pcg-blastbyattribute), [Boolean (PCG)](modify.md#pcg-boolean), [Boolean Fracture (PCG)](modify.md#pcg-booleanfracture), [Bound (PCG)](modify.md#pcg-bound), [Carve (PCG)](modify.md#pcg-carve), [Circle from Edges (PCG)](modify.md#pcg-circlefromedges), [Circle Spline (PCG)](modify.md#pcg-circlespline), [Clean (PCG)](modify.md#pcg-clean), [Clip (PCG)](modify.md#pcg-clip), [Convert (PCG)](modify.md#pcg-convert), [Convex Decompose (PCG)](modify.md#pcg-convexdecompose), [Convex Hull (PCG)](modify.md#pcg-convexhull), [Crease (PCG)](modify.md#pcg-crease), [Curve Fillet (PCG)](modify.md#pcg-curvefillet), [Curve Intersect (PCG)](modify.md#pcg-curveintersect), [Delete (PCG)](modify.md#pcg-delete), [Dissolve (PCG)](modify.md#pcg-dissolve), [Divide (PCG)](modify.md#pcg-divide), [Edge Collapse (PCG)](modify.md#pcg-edgecollapse), [Edge Divide (PCG)](modify.md#pcg-edgedivide), [Edge Equalize (PCG)](modify.md#pcg-edgeequalize), [Edge Straighten (PCG)](modify.md#pcg-edgestraighten), [Ends (PCG)](modify.md#pcg-ends), [Exploded View (PCG)](modify.md#pcg-explodedview), [Extract Transform (PCG)](modify.md#pcg-extracttransform), [Facet (PCG)](modify.md#pcg-facet), [Fracture Detail (PCG)](modify.md#pcg-fracturedetail), [Fuse (PCG)](modify.md#pcg-fuse), [Intersection Analysis (PCG)](modify.md#pcg-intersectionanalysis), [Join (PCG)](modify.md#pcg-join), [LOD Create (PCG)](modify.md#pcg-lodcreate), [Loop Cut (PCG)](modify.md#pcg-loopcut), [Match Axis (PCG)](modify.md#pcg-matchaxis), [Match Size (PCG)](modify.md#pcg-matchsize), [Merge (PCG)](modify.md#pcg-merge), [Mirror (PCG)](modify.md#pcg-mirror), [Peak (PCG)](modify.md#pcg-peak), [Point Jitter (PCG)](modify.md#pcg-pointjitter), [Point Split (PCG)](modify.md#pcg-pointsplit), [Poly Bridge (PCG)](modify.md#pcg-polybridge), [PolyBevel (PCG)](modify.md#pcg-polybevel), [PolyDoctor (PCG)](modify.md#pcg-polydoctor), [PolyExpand2D (PCG)](modify.md#pcg-polyexpand2d), [PolyExtrude (PCG)](modify.md#pcg-polyextrude), [PolyFill (PCG)](modify.md#pcg-polyfill), [PolyPath (PCG)](modify.md#pcg-polypath), [PolyReduce (PCG)](modify.md#pcg-polyreduce), [PolySpline (PCG)](modify.md#pcg-polyspline), [Primitive (PCG)](modify.md#pcg-primitive), [Primitive Split (PCG)](modify.md#pcg-primitivesplit), [Ray (PCG)](modify.md#pcg-ray), [Refine (PCG)](modify.md#pcg-refine), [Remesh (PCG)](modify.md#pcg-remesh), [Remesh to Grid (PCG)](modify.md#pcg-remeshtogrid), [Resample (PCG)](modify.md#pcg-resample), [Reverse (PCG)](modify.md#pcg-reverse), [Shrinkwrap (PCG)](modify.md#pcg-shrinkwrap), [Smooth (PCG)](modify.md#pcg-smooth), [Sort (PCG)](modify.md#pcg-sort), [Splats Edit (PCG)](modify.md#pcg-splatsedit), [Split (PCG)](modify.md#pcg-split), [Subdivide (PCG)](modify.md#pcg-subdivide), [Switch (PCG)](modify.md#pcg-switch), [Switch-If (PCG)](modify.md#pcg-switchif), [Thicken (PCG)](modify.md#pcg-thicken), [Transform (PCG)](modify.md#pcg-transform), [Transform by Attribute (PCG)](modify.md#pcg-transformbyattrib), [Triangulate 2D (PCG)](modify.md#pcg-triangulate2d), [Volume Blur (PCG)](modify.md#pcg-volumeblur), [Volume Mix (PCG)](modify.md#pcg-volumemix), [Volume Resample (PCG)](modify.md#pcg-volumeresample), [Volume Reshape SDF (PCG)](modify.md#pcg-volumereshapesdf), [Volume Smooth SDF (PCG)](modify.md#pcg-volumesmoothsdf), [Volume Wrangle (PCG)](modify.md#pcg-volumewrangle), [Voronoi Cluster (PCG)](modify.md#pcg-voronoicluster), [Voronoi Fracture (PCG)](modify.md#pcg-voronoifracture), [Voronoi Split (PCG)](modify.md#pcg-voronoisplit), [Walk on Surface (PCG)](modify.md#pcg-walkonsurface)
 
 ## [Deform](deform.md)
 
 Nodes that move points without changing topology.
 
-[Blend Shapes (PCG)](deform.md#pcg-blendshapes), [Bulge (PCG)](deform.md#pcg-bulge), [DeltaMush (PCG)](deform.md#pcg-deltamush), [Displace from Map (PCG)](deform.md#pcg-displacefrommap), [Fractal (PCG)](deform.md#pcg-fractal), [Lattice (PCG)](deform.md#pcg-lattice), [Lattice From Bound (PCG)](deform.md#pcg-latticefrombound), [Magnet (PCG)](deform.md#pcg-magnet), [Path Deform (PCG)](deform.md#pcg-pathdeform), [Point Deform (PCG)](deform.md#pcg-pointdeform), [Soft Peak (PCG)](deform.md#pcg-softpeak), [Soft Transform (PCG)](deform.md#pcg-softtransform), [Spherify (PCG)](deform.md#pcg-spherify), [Topo Transfer (PCG)](deform.md#pcg-topotransfer), [Transform Pieces (PCG)](deform.md#pcg-transformpieces), [Twist / Bend / Taper (PCG)](deform.md#pcg-deform)
+[Blend Shapes (PCG)](deform.md#pcg-blendshapes), [Bulge (PCG)](deform.md#pcg-bulge), [DeltaMush (PCG)](deform.md#pcg-deltamush), [Displace from Map (PCG)](deform.md#pcg-displacefrommap), [Fractal (PCG)](deform.md#pcg-fractal), [Lattice (PCG)](deform.md#pcg-lattice), [Lattice From Bound (PCG)](deform.md#pcg-latticefrombound), [Magnet (PCG)](deform.md#pcg-magnet), [Path Deform (PCG)](deform.md#pcg-pathdeform), [PBD Solver (PCG)](deform.md#pcg-pbdsolver), [Point Deform (PCG)](deform.md#pcg-pointdeform), [Soft Peak (PCG)](deform.md#pcg-softpeak), [Soft Transform (PCG)](deform.md#pcg-softtransform), [Spherify (PCG)](deform.md#pcg-spherify), [Topo Transfer (PCG)](deform.md#pcg-topotransfer), [Transform Pieces (PCG)](deform.md#pcg-transformpieces), [Twist / Bend / Taper (PCG)](deform.md#pcg-deform)
 
 ## [Topology](topology.md)
 
 Connectivity, edges, paths and other structural queries and edits.
 
-[Connect Adjacent Pieces (PCG)](topology.md#pcg-connectadjacentpieces), [Connectivity (PCG)](topology.md#pcg-connectivity), [Edge Cusp (PCG)](topology.md#pcg-edgecusp), [Edge Flip (PCG)](topology.md#pcg-edgeflip), [Find Shortest Path (PCG)](topology.md#pcg-findshortestpath), [Match Topology (PCG)](topology.md#pcg-matchtopology), [PolyCut (PCG)](topology.md#pcg-polycut), [PolySplit (PCG)](topology.md#pcg-polysplit), [PolyStitch (PCG)](topology.md#pcg-polystitch), [Rewire Vertices (PCG)](topology.md#pcg-rewirevertices), [Tri Divide (PCG)](topology.md#pcg-tridivide), [Unsubdivide (PCG)](topology.md#pcg-unsubdivide)
+[Connect Adjacent Pieces (PCG)](topology.md#pcg-connectadjacentpieces), [Connectivity (PCG)](topology.md#pcg-connectivity), [Edge Cusp (PCG)](topology.md#pcg-edgecusp), [Edge Flip (PCG)](topology.md#pcg-edgeflip), [Find Shortest Path (PCG)](topology.md#pcg-findshortestpath), [Match Topology (PCG)](topology.md#pcg-matchtopology), [PolyCut (PCG)](topology.md#pcg-polycut), [PolySplit (PCG)](topology.md#pcg-polysplit), [PolyStitch (PCG)](topology.md#pcg-polystitch), [Quad Remesh (PCG)](topology.md#pcg-quadremesh), [Rewire Vertices (PCG)](topology.md#pcg-rewirevertices), [Tri Divide (PCG)](topology.md#pcg-tridivide), [Unsubdivide (PCG)](topology.md#pcg-unsubdivide)
 
 ## [Attributes](attribute.md)
 
@@ -56,7 +56,7 @@ UV projection, unwrapping, layout and seams.
 
 Conversions between primitive types, volumes and other representations.
 
-[Convert Line (PCG)](convert.md#pcg-convertline), [File Merge (PCG)](convert.md#pcg-filemerge), [From JSON (PCG)](convert.md#pcg-fromjson), [Geo to JSON (PCG)](convert.md#pcg-geotojson), [Import Mesh (PCG)](convert.md#pcg-importmesh), [Trace (PCG)](convert.md#pcg-trace), [Volume Rasterize Attributes (PCG)](convert.md#pcg-volumerasterizeattribs)
+[Convert Line (PCG)](convert.md#pcg-convertline), [File Merge (PCG)](convert.md#pcg-filemerge), [From JSON (PCG)](convert.md#pcg-fromjson), [Geo to JSON (PCG)](convert.md#pcg-geotojson), [Import Mesh (PCG)](convert.md#pcg-importmesh), [Splats Import (PCG)](convert.md#pcg-splatsimport), [Trace (PCG)](convert.md#pcg-trace), [Volume Rasterize Attributes (PCG)](convert.md#pcg-volumerasterizeattribs)
 
 ## [Volumes & VDB](volume.md)
 
@@ -68,13 +68,13 @@ VDB creation, active regions, level sets, fields and the rest of the Volume SOPs
 
 Preview images, 3D viewport, cameras and render passes.
 
-[Camera (PCG)](render.md#pcg-camera), [Camera from Points (PCG)](render.md#pcg-camerafrompoints), [Camera Path (PCG)](render.md#pcg-camerapath), [Camera Pick (PCG)](render.md#pcg-camerapick), [Camera To Points (PCG)](render.md#pcg-cameratopoints), [Impostor Textures (PCG)](render.md#pcg-impostortextures), [Motion Vectors (PCG)](render.md#pcg-motionvectors), [Render Sequence (PCG)](render.md#pcg-rendersequence), [Sequence Motion (PCG)](render.md#pcg-sequencemotion), [Texture Render (PCG)](render.md#pcg-texturerender), [UV Backproject (PCG)](render.md#pcg-uvbackproject), [UV Resolve (PCG)](render.md#pcg-uvresolve)
+[Camera (PCG)](render.md#pcg-camera), [Camera from Points (PCG)](render.md#pcg-camerafrompoints), [Camera Path (PCG)](render.md#pcg-camerapath), [Camera Pick (PCG)](render.md#pcg-camerapick), [Camera To Points (PCG)](render.md#pcg-cameratopoints), [Impostor Textures (PCG)](render.md#pcg-impostortextures), [Motion Vectors (PCG)](render.md#pcg-motionvectors), [Render Sequence (PCG)](render.md#pcg-rendersequence), [Sequence Motion (PCG)](render.md#pcg-sequencemotion), [Splats Render (PCG)](render.md#pcg-splatsrender), [Texture Render (PCG)](render.md#pcg-texturerender), [UV Backproject (PCG)](render.md#pcg-uvbackproject), [UV Resolve (PCG)](render.md#pcg-uvresolve)
 
 ## [Output & Export](output.md)
 
 Writing files and exporting to other applications.
 
-[Display (PCG)](output.md#pcg-display), [Export Instances (PCG)](output.md#pcg-exportinstances), [Export Mesh (PCG)](output.md#pcg-exportmesh), [File Cache (PCG)](output.md#pcg-filecache), [Geo Metrics (PCG)](output.md#pcg-geometrics), [Geometry Preview (PCG)](output.md#pcg-previewimage), [Geometry Spreadsheet (PCG)](output.md#pcg-geospreadsheet), [Viewport (PCG)](output.md#pcg-viewport), [World Manifest (PCG)](output.md#pcg-worldmanifest)
+[Display (PCG)](output.md#pcg-display), [Export Instances (PCG)](output.md#pcg-exportinstances), [Export Mesh (PCG)](output.md#pcg-exportmesh), [File Cache (PCG)](output.md#pcg-filecache), [Geo Metrics (PCG)](output.md#pcg-geometrics), [Geometry Preview (PCG)](output.md#pcg-previewimage), [Geometry Spreadsheet (PCG)](output.md#pcg-geospreadsheet), [Splats Export (PCG)](output.md#pcg-splatsexport), [Viewport (PCG)](output.md#pcg-viewport), [World Manifest (PCG)](output.md#pcg-worldmanifest)
 
 ## [Loops](loop.md)
 
@@ -116,7 +116,7 @@ Blur, sharpen, edge detection, convolution, morphology.
 
 Blending images and building masks.
 
-[COP Combine Normals (PCG)](cop-composite.md#pcg-copcombinenormals), [COP Compare Mask (PCG)](cop-composite.md#pcg-copcomparemask), [COP Composite (PCG)](cop-composite.md#pcg-copcomposite), [COP Drop Shadow (PCG)](cop-composite.md#pcg-copdropshadow), [COP Layer Combine (PCG)](cop-composite.md#pcg-coplayercombine), [COP Logic (PCG)](cop-composite.md#pcg-coplogic), [COP Mask Combine (PCG)](cop-composite.md#pcg-copmaskcombine), [COP Premultiply (PCG)](cop-composite.md#pcg-coppremultiply), [COP Select (PCG)](cop-composite.md#pcg-copselect), [COP Wipe (PCG)](cop-composite.md#pcg-copwipe)
+[COP Combine Normals (PCG)](cop-composite.md#pcg-copcombinenormals), [COP Compare Mask (PCG)](cop-composite.md#pcg-copcomparemask), [COP Composite (PCG)](cop-composite.md#pcg-copcomposite), [COP Drop Shadow (PCG)](cop-composite.md#pcg-copdropshadow), [COP Layer Combine (PCG)](cop-composite.md#pcg-coplayercombine), [COP Logic (PCG)](cop-composite.md#pcg-coplogic), [COP Mask Combine (PCG)](cop-composite.md#pcg-copmaskcombine), [COP Paint (PCG)](cop-composite.md#pcg-coppaint), [COP Premultiply (PCG)](cop-composite.md#pcg-coppremultiply), [COP Select (PCG)](cop-composite.md#pcg-copselect), [COP Wipe (PCG)](cop-composite.md#pcg-copwipe)
 
 ## [Image: Transform & Warp](cop-transform.md)
 
@@ -146,13 +146,13 @@ Rasterizing and baking geometry; turning images back into geometry.
 
 Reaction-diffusion, fluids, solvers and other iterative image processes.
 
-[COP Eikonal (PCG)](cop-sim.md#pcg-copeikonal), [COP Flow Solve (PCG)](cop-sim.md#pcg-copflowsolve), [COP Ocean (PCG)](cop-sim.md#pcg-copocean), [COP Reaction Diffusion (PCG)](cop-sim.md#pcg-copreactiondiffusion), [COP Ripple (PCG)](cop-sim.md#pcg-copripple), [COP Solve Poisson (PCG)](cop-sim.md#pcg-copsolvepoisson), [COP Turing Patterns (PCG)](cop-sim.md#pcg-copturingpatterns)
+[COP Eikonal (PCG)](cop-sim.md#pcg-copeikonal), [COP Flow Solve (PCG)](cop-sim.md#pcg-copflowsolve), [COP Ocean (PCG)](cop-sim.md#pcg-copocean), [COP Ocean Foam (PCG)](cop-sim.md#pcg-copoceanfoam), [COP Pond (PCG)](cop-sim.md#pcg-coppond), [COP Reaction Diffusion (PCG)](cop-sim.md#pcg-copreactiondiffusion), [COP Ripple (PCG)](cop-sim.md#pcg-copripple), [COP Solve Poisson (PCG)](cop-sim.md#pcg-copsolvepoisson), [COP Turing Patterns (PCG)](cop-sim.md#pcg-copturingpatterns)
 
 ## [Image: Analysis, I/O & Utility](cop-utility.md)
 
 Statistics, import / export, sequences, devices and wrangles.
 
-[COP Bounding Rect (PCG)](cop-utility.md#pcg-copboundingrect), [COP Compare (PCG)](cop-utility.md#pcg-copcompare), [COP Contact Sheet (PCG)](cop-utility.md#pcg-copcontactsheet), [COP Export (PCG)](cop-utility.md#pcg-copexport), [COP Flood Fill (PCG)](cop-utility.md#pcg-copfloodfill), [COP HeightField Tile Splice (PCG)](cop-utility.md#pcg-coptilesplice), [COP HeightField Tile Split (PCG)](cop-utility.md#pcg-coptilesplit), [COP Histogram Plot (PCG)](cop-utility.md#pcg-cophistogramplot), [COP Illegal Pixel (PCG)](cop-utility.md#pcg-copillegalpixel), [COP Import (PCG)](cop-utility.md#pcg-copimport), [COP Info (PCG)](cop-utility.md#pcg-copinfo), [COP Light (PCG)](cop-utility.md#pcg-coplight), [COP Prefix Sum (PCG)](cop-utility.md#pcg-copprefixsum), [COP Segment by Connectivity (PCG)](cop-utility.md#pcg-copsegment), [COP Segment By Value (PCG)](cop-utility.md#pcg-copsegmentbyvalue), [COP Sequence Clips (PCG)](cop-utility.md#pcg-copsequenceclips), [COP Sequence Ops (PCG)](cop-utility.md#pcg-copsequenceops), [COP Statistics (PCG)](cop-utility.md#pcg-copstatistics), [COP Time Pack (PCG)](cop-utility.md#pcg-coptimepack), [COP To Device (PCG)](cop-utility.md#pcg-coptodevice), [COP Vector Math (PCG)](cop-utility.md#pcg-copvectormath), [COP Vector Transform (PCG)](cop-utility.md#pcg-copvectortransform), [COP Visualize (PCG)](cop-utility.md#pcg-copvisualize), [COP Wrangle (PCG)](cop-utility.md#pcg-copwrangle), [COP Write File (PCG)](cop-utility.md#pcg-copwritefile), [Sequence Export (PCG)](cop-utility.md#pcg-sequenceexport), [Sequence Import (PCG)](cop-utility.md#pcg-sequenceimport), [Sequence Pick (PCG)](cop-utility.md#pcg-sequencepick)
+[COP Bounding Rect (PCG)](cop-utility.md#pcg-copboundingrect), [COP Compare (PCG)](cop-utility.md#pcg-copcompare), [COP Contact Sheet (PCG)](cop-utility.md#pcg-copcontactsheet), [COP Export (PCG)](cop-utility.md#pcg-copexport), [COP Flood Fill (PCG)](cop-utility.md#pcg-copfloodfill), [COP HeightField Tile Splice (PCG)](cop-utility.md#pcg-coptilesplice), [COP HeightField Tile Split (PCG)](cop-utility.md#pcg-coptilesplit), [COP Histogram Plot (PCG)](cop-utility.md#pcg-cophistogramplot), [COP Illegal Pixel (PCG)](cop-utility.md#pcg-copillegalpixel), [COP Import (PCG)](cop-utility.md#pcg-copimport), [COP Import Mask (PCG)](cop-utility.md#pcg-copimportmask), [COP Info (PCG)](cop-utility.md#pcg-copinfo), [COP Light (PCG)](cop-utility.md#pcg-coplight), [COP Prefix Sum (PCG)](cop-utility.md#pcg-copprefixsum), [COP Segment by Connectivity (PCG)](cop-utility.md#pcg-copsegment), [COP Segment By Value (PCG)](cop-utility.md#pcg-copsegmentbyvalue), [COP Sequence Clips (PCG)](cop-utility.md#pcg-copsequenceclips), [COP Sequence Ops (PCG)](cop-utility.md#pcg-copsequenceops), [COP Statistics (PCG)](cop-utility.md#pcg-copstatistics), [COP Time Pack (PCG)](cop-utility.md#pcg-coptimepack), [COP To Device (PCG)](cop-utility.md#pcg-coptodevice), [COP Vector Math (PCG)](cop-utility.md#pcg-copvectormath), [COP Vector Transform (PCG)](cop-utility.md#pcg-copvectortransform), [COP Visualize (PCG)](cop-utility.md#pcg-copvisualize), [COP Wrangle (PCG)](cop-utility.md#pcg-copwrangle), [COP Write File (PCG)](cop-utility.md#pcg-copwritefile), [Sequence Export (PCG)](cop-utility.md#pcg-sequenceexport), [Sequence Import (PCG)](cop-utility.md#pcg-sequenceimport), [Sequence Pick (PCG)](cop-utility.md#pcg-sequencepick)
 
 ## Alphabetical index
 
@@ -333,6 +333,7 @@ Statistics, import / export, sequences, devices and wrangles.
 | [COP ID Convert (PCG)](cop-layers.md#pcg-copidconvert) | `PCG_COPIDConvert` | Image: Channels & Layers |
 | [COP Illegal Pixel (PCG)](cop-utility.md#pcg-copillegalpixel) | `PCG_COPIllegalPixel` | Image: Analysis, I/O & Utility |
 | [COP Import (PCG)](cop-utility.md#pcg-copimport) | `PCG_COPImport` | Image: Analysis, I/O & Utility |
+| [COP Import Mask (PCG)](cop-utility.md#pcg-copimportmask) | `PCG_COPImportMask` | Image: Analysis, I/O & Utility |
 | [COP Info (PCG)](cop-utility.md#pcg-copinfo) | `PCG_COPInfo` | Image: Analysis, I/O & Utility |
 | [COP Integrate Volume (PCG)](cop-geometry.md#pcg-copintegratevolume) | `PCG_COPIntegrateVolume` | Image: Geometry and Images |
 | [COP Invert (PCG)](cop-color.md#pcg-copinvert) | `PCG_COPInvert` | Image: Color & Levels |
@@ -357,6 +358,8 @@ Statistics, import / export, sequences, devices and wrangles.
 | [COP Noise Extra (PCG)](cop-generate.md#pcg-copnoiseextra) | `PCG_COPNoiseExtra` | Image: Generators |
 | [COP Normal to Height (PCG)](cop-terrain.md#pcg-copnormaltoheight) | `PCG_COPNormalToHeight` | Image: Height Fields & Terrain |
 | [COP Ocean (PCG)](cop-sim.md#pcg-copocean) | `PCG_COPOcean` | Image: Simulation |
+| [COP Ocean Foam (PCG)](cop-sim.md#pcg-copoceanfoam) | `PCG_COPOceanFoam` | Image: Simulation |
+| [COP Paint (PCG)](cop-composite.md#pcg-coppaint) | `PCG_COPPaint` | Image: Compositing & Masks |
 | [COP Pattern (PCG)](cop-generate.md#pcg-coppattern) | `PCG_COPPattern` | Image: Generators |
 | [COP Pixelate (PCG)](cop-filter.md#pcg-coppixelate) | `PCG_COPPixelate` | Image: Filters |
 | [COP Planar Inflate (PCG)](cop-geometry.md#pcg-copplanarinflate) | `PCG_COPPlanarInflate` | Image: Geometry and Images |
@@ -364,6 +367,7 @@ Statistics, import / export, sequences, devices and wrangles.
 | [COP Points From Blobs (PCG)](cop-geometry.md#pcg-coppointsfromblobs) | `PCG_COPPointsFromBlobs` | Image: Geometry and Images |
 | [COP Polar (PCG)](cop-transform.md#pcg-coppolar) | `PCG_COPPolar` | Image: Transform & Warp |
 | [COP Polar Coords (PCG)](cop-transform.md#pcg-coppolarcoords) | `PCG_COPPolarCoords` | Image: Transform & Warp |
+| [COP Pond (PCG)](cop-sim.md#pcg-coppond) | `PCG_COPPond` | Image: Simulation |
 | [COP Position Map (PCG)](cop-generate.md#pcg-coppositionmap) | `PCG_COPPositionMap` | Image: Generators |
 | [COP Prefix Sum (PCG)](cop-utility.md#pcg-copprefixsum) | `PCG_COPPrefixSum` | Image: Analysis, I/O & Utility |
 | [COP Premultiply (PCG)](cop-composite.md#pcg-coppremultiply) | `PCG_COPPremultiply` | Image: Compositing & Masks |
@@ -520,6 +524,7 @@ Statistics, import / export, sequences, devices and wrangles.
 | [Params from JSON (PCG)](param.md#pcg-paramsfromjson) | `PCG_ParamsFromJSON` | Parameters & Expressions |
 | [Partition (PCG)](group.md#pcg-partition) | `PCG_Partition` | Groups |
 | [Path Deform (PCG)](deform.md#pcg-pathdeform) | `PCG_PathDeform` | Deform |
+| [PBD Solver (PCG)](deform.md#pcg-pbdsolver) | `PCG_PBDSolver` | Deform |
 | [Peak (PCG)](modify.md#pcg-peak) | `PCG_Peak` | Modify |
 | [Platonic Solids (PCG)](generate.md#pcg-platonicsolids) | `PCG_PlatonicSolids` | Generate |
 | [Point Deform (PCG)](deform.md#pcg-pointdeform) | `PCG_PointDeform` | Deform |
@@ -545,6 +550,7 @@ Statistics, import / export, sequences, devices and wrangles.
 | [PolyWire (PCG)](generate.md#pcg-polywire) | `PCG_PolyWire` | Generate |
 | [Primitive (PCG)](modify.md#pcg-primitive) | `PCG_Primitive` | Modify |
 | [Primitive Split (PCG)](modify.md#pcg-primitivesplit) | `PCG_PrimitiveSplit` | Modify |
+| [Quad Remesh (PCG)](topology.md#pcg-quadremesh) | `PCG_QuadRemesh` | Topology |
 | [Ray (PCG)](modify.md#pcg-ray) | `PCG_Ray` | Modify |
 | [Refine (PCG)](modify.md#pcg-refine) | `PCG_Refine` | Modify |
 | [Regional Prompt from COP (PCG)](cop-layers.md#pcg-regionalprompt) | `PCG_RegionalPrompt` | Image: Channels & Layers |
@@ -574,6 +580,10 @@ Statistics, import / export, sequences, devices and wrangles.
 | [Sort (PCG)](modify.md#pcg-sort) | `PCG_Sort` | Modify |
 | [Sphere (PCG)](generate.md#pcg-sphere) | `PCG_Sphere` | Generate |
 | [Spherify (PCG)](deform.md#pcg-spherify) | `PCG_Spherify` | Deform |
+| [Splats Edit (PCG)](modify.md#pcg-splatsedit) | `PCG_SplatsEdit` | Modify |
+| [Splats Export (PCG)](output.md#pcg-splatsexport) | `PCG_SplatsExport` | Output & Export |
+| [Splats Import (PCG)](convert.md#pcg-splatsimport) | `PCG_SplatsImport` | Convert |
+| [Splats Render (PCG)](render.md#pcg-splatsrender) | `PCG_SplatsRender` | Render & View |
 | [Split (PCG)](modify.md#pcg-split) | `PCG_Split` | Modify |
 | [Subdivide (PCG)](modify.md#pcg-subdivide) | `PCG_Subdivide` | Modify |
 | [Sweep (PCG)](generate.md#pcg-sweep) | `PCG_Sweep` | Generate |
@@ -689,6 +699,7 @@ Statistics, import / export, sequences, devices and wrangles.
 | [Voronoi Cluster (PCG)](modify.md#pcg-voronoicluster) | `PCG_VoronoiCluster` | Modify |
 | [Voronoi Fracture (PCG)](modify.md#pcg-voronoifracture) | `PCG_VoronoiFracture` | Modify |
 | [Voronoi Split (PCG)](modify.md#pcg-voronoisplit) | `PCG_VoronoiSplit` | Modify |
+| [Walk on Surface (PCG)](modify.md#pcg-walkonsurface) | `PCG_WalkOnSurface` | Modify |
 | [World Manifest (PCG)](output.md#pcg-worldmanifest) | `PCG_WorldManifest` | Output & Export |
 | [Wrangle (PCG)](attribute.md#pcg-wrangle) | `PCG_Wrangle` | Attributes |
 

@@ -2,7 +2,7 @@
 
 Blending images and building masks.
 
-10 nodes.
+11 nodes.
 
 [Back to the reference index](README.md)
 
@@ -15,6 +15,7 @@ Blending images and building masks.
 - [COP Layer Combine (PCG)](#pcg-coplayercombine) — Combines the same layer from up to six inputs into one image, pixel by pixel.
 - [COP Logic (PCG)](#pcg-coplogic) — Compares layers or combines them with boolean operations, producing a 0/1 mask.
 - [COP Mask Combine (PCG)](#pcg-copmaskcombine) — Combines several masks into one, using a simple operation or a Houdini-style stack of blend modes.
+- [COP Paint (PCG)](#pcg-coppaint) — Paint masks and colour fixes with a brush: strokes stored on the node, rasterised onto layers.
 - [COP Premultiply (PCG)](#pcg-coppremultiply) — Multiplies RGB by alpha, or divides it back out.
 - [COP Select (PCG)](#pcg-copselect) — Compares two layers per pixel and picks one, or blends them smoothly by the difference.
 - [COP Wipe (PCG)](#pcg-copwipe) — Transitions from image A to image B with a linear, radial, dissolve or crossfade wipe.
@@ -346,6 +347,48 @@ Post-processing is applied in this order: Fold (absolute value), Complement (`1 
 **Compared with Houdini**
 
 The Per-Layer Blend Modes option follows Houdini's multiparm; here it is written as multi-line text. Per-layer Channel Mix, Light Direction, Blur and Layer Remap, and the post-process Remap, Amplitude, Center, Contrast, Bias, Gain and Gamma are not implemented; add separate COP nodes before or after if needed.
+
+---
+
+### COP Paint (PCG)
+
+<a id="pcg-coppaint"></a>
+
+`PCG_COPPaint` · category `PCG/cop`
+
+Paint masks and colour fixes with a brush: strokes stored on the node, rasterised onto layers.
+
+Open the node's **Paint…** dialog (the button, or the right-click menu) and paint over the wired image's preview: layer, colour or value, radius, hardness, opacity and a blend mode per stroke. The strokes are saved in the node as JSON and rasterised when the graph runs, so the painting is part of the graph: re-runs, a different resolution or a changed upstream image all re-apply the same strokes.
+
+Modes: *over* (towards the colour), *add*, *subtract*, *multiply*, *max*, *min*, *erase* (towards 0). A stroke does not build up over itself (its dabs combine by max), strokes apply in order, each on its own layer, so one node can paint a mask and a colour fix together; a missing layer is created with as many channels as the colour has. Pen pressure scales the radius.
+
+The JSON can be written by hand or generated: `[{"layer": "mask", "color": [1], "radius": 0.03, "hardness": 0.5, "opacity": 1, "mode": "over", "points": [[u, v], ...]}]` with u, v in 0-1, v up, and the radius as a share of the image width.
+
+**Inputs**
+
+| Input | Type | Description |
+|---|---|---|
+| `cop` *(optional)* | COPIMAGE | Optional: the image to paint on (its layers are kept). |
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `cop` | COPIMAGE | The painted layers. |
+| `report` | STRING | Strokes and the layers they touched. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Strokes `strokes` | string | `[]` | The strokes (JSON), written by the Paint dialog. |
+| Default Layer `default_layer` | string | `C` | Layer for strokes that do not name one. |
+| Dab Spacing `spacing` | float [0.01..4.0] | 0.25 | Distance between dabs along a stroke, as a share of the radius. |
+| Resolution `resolution_x` `resolution_y` | int [1..16384] | 512, 512 | Resolution without an input image. |
+
+**Compared with Houdini**
+
+Copernicus paints interactively in the viewport onto layers; here the strokes are node data painted in a dialog. No smudge or clone brushes, and no painting on 3D geometry (Paint 3D).
 
 ---
 

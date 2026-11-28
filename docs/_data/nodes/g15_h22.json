@@ -1,0 +1,242 @@
+{
+ "PCG_QuadRemesh": {
+  "summary": "A quad mesh of even edges over any surface: remesh, pair triangles into quads, split into all quads, relax.",
+  "description": "Rebuilds a surface as quads, the way a modeller would want it for subdivision, cloth or UVs. Three passes:\n\n1. An isotropic triangle remesh (the same as Remesh) at the pairing length: twice **Target Edge Length** with *All Quads*, the target otherwise, keeping edges sharper than **Feature Angle** and, with *Keep Boundary*, the border.\n2. Pairing: every edge between two triangles is scored by the quad the two would make (the worst corner's distance from 90 degrees, and the fold between them); the best pairs are joined first, each triangle once, up to **Max Corner Error**. What is left stays a triangle.\n3. *All Quads*: every face is split into quads round its centre (a point on every edge, shared with the neighbour), so nothing but quads is left, and the new points are relaxed (**Smooth Iterations**) and projected back onto the original surface. Feature and border points stay put.\n\nThe report gives the quad share, how much of the remesh paired up, the mean edge length and the largest distance from the original surface. Only positions are carried over: unwrap or transfer attributes afterwards.",
+  "inputs": {
+   "geo": "The surface to rebuild (polygons)."
+  },
+  "outputs": {
+   "geo": "The quad mesh.",
+   "report": "Faces, quads, triangles, quad and pairing share, mean edge length, max surface distance."
+  },
+  "params": {
+   "target_length": "Edge length of the result; 0 takes the input's mean edge length.",
+   "all_quads": "Split every face into quads (no triangles); off leaves the paired quads and the triangles that did not pair.",
+   "iterations": "Remesh passes before pairing.",
+   "feature_angle": "Edges with a dihedral angle above this stay as edges of the result (and their points do not slide).",
+   "keep_boundary": "Keep open borders where they are.",
+   "max_corner_error": "A triangle pair becomes a quad only when each corner is within this many degrees of a right angle.",
+   "smooth_iterations": "Relaxation passes on the surface after the quad split (All Quads)."
+  },
+  "houdini_notes": "Houdini's Quad Remesh drives a field-aligned quad mesher (Instant Meshes style) with guides and density controls. This node is the classic quad-dominant route (remesh, pair, split, relax): the edges are even and every face is a quad, but the edge flow follows the remesh rather than curvature directions, and there are no guide curves."
+ },
+ "PCG_WalkOnSurface": {
+  "summary": "Points walk across a surface along a direction, a field or a gradient, leaving trails.",
+  "description": "Each start point walks over the **surface**, every step taken in the surface's tangent plane and projected back onto it, so a walker never leaves the surface (on a sphere a straight heading traces a great circle). The direction of each step:\n\n- *Constant Direction*: the **Direction** vector, flattened into the tangent plane.\n- *Vector Attribute*: a vector attribute on the surface (point attributes interpolated across the face, prim attributes per face): a comb or flow field.\n- *Attribute Gradient*: the surface gradient of a float point attribute, uphill, or downhill with **Descend**: rivers running down a height, paths climbing it. A walker stops at the top (bottom).\n- *Start Point Heading*: each start point's own vector attribute, carried along the surface.\n\n**Step Size** is in scene units, **Max Steps** caps the walk. *Trails* outputs one polyline per walker (point attribute `step`, prim attributes `walker` and `walked`, the path length); *End Points* outputs where each walker stopped, with `walked`. The start points' attributes are copied onto the output.",
+  "inputs": {
+   "surface": "The surface to walk on (polygons).",
+   "starts": "Where the walkers start (projected onto the surface first)."
+  },
+  "outputs": {
+   "geo": "Trails (polylines) or end points.",
+   "report": "Walkers, output points and prims."
+  },
+  "params": {
+   "mode": "What steers the walk: a constant direction, a vector field on the surface, the gradient of a float attribute, or each start point's heading.",
+   "dir_x": "Direction (Constant Direction).",
+   "attribute": "The surface's vector attribute (Vector Attribute), float point attribute (Attribute Gradient), or the start points' heading attribute.",
+   "step": "Length of one step.",
+   "steps": "Most steps a walker takes.",
+   "descend": "Attribute Gradient: walk downhill instead of uphill.",
+   "output": "Trails (one polyline per walker) or End Points."
+  },
+  "houdini_notes": "Houdini has no single SOP of this name; it is the usual Solver / VEX loop (xyzdist + primuv, step, project) packaged as a node, close to what Labs' Walk on Surface style tools and the curve-growth recipes do."
+ },
+ "PCG_PBDSolver": {
+  "summary": "Cloth and ropes by position-based dynamics: stretch and bend constraints, pins, gravity, ground and a collider.",
+  "description": "A light Vellum. Every edge of the input is a distance constraint (polylines are ropes, polygons cloth); bending is a distance constraint across every edge two faces share (and between a rope point and the point after next). Each substep integrates gravity and drag, predicts positions, projects the constraints (extended PBD: **Stiffness** is a real stiffness, so a huge value is inextensible and a small one stretches), resolves the ground plane and a static **collider** mesh (pushed out to **Thickness** along its surface normal, the sliding cut by **Friction**), and takes the velocities from the change in position.\n\n**Pin Points** do not move (a point group or expression); a point attribute `mass` sets the masses (1 by default) and a point `v` the starting velocity. The solve runs **Frames** frames at **FPS**, each in **Substeps** substeps of **Constraint Iterations** passes; more substeps are the usual cure for stretchy cloth. Outputs the last frame (with `v`) and the sequence of every frame (frame 0 is the input) for the Geometry Sequence nodes and the animation exports.",
+  "inputs": {
+   "geo": "Polylines (ropes) and / or polygons (cloth).",
+   "collider": "Optional static collision mesh."
+  },
+  "outputs": {
+   "geo": "The last frame, with v.",
+   "frames": "Every frame as a geometry sequence.",
+   "report": "Points, constraints, pins, max strain, contacts."
+  },
+  "params": {
+   "pin_group": "Points held still.",
+   "frames": "Frames to simulate.",
+   "fps": "Frames per second (with Frames: the simulated time).",
+   "substeps": "Solver steps per frame.",
+   "iterations": "Constraint passes per substep.",
+   "stretch_stiffness": "Stiffness of the edges; very large is inextensible.",
+   "bend_stiffness": "Stiffness of the bending constraints; 0 turns bending off.",
+   "gravity": "Gravity along Y (m/s²).",
+   "drag": "Air drag (per second).",
+   "ground": "Collide with a ground plane.",
+   "ground_height": "Height of the ground plane.",
+   "thickness": "Distance kept from the ground and the collider.",
+   "friction": "How much sliding along a contact is stopped (0 slides freely, 1 sticks)."
+  },
+  "houdini_notes": "Vellum's cloth and hair in their simplest form: distance and bend constraints, pins, gravity, drag, ground and static colliders. No self-collision, pressure, tearing, attachment or glue constraints, no moving colliders; for those use Houdini and bring the result in as a sequence."
+ },
+ "PCG_SplatsImport": {
+  "summary": "Reads a 3D Gaussian Splatting .ply into usable splat attributes (scale, orient, opacity, colour, SH).",
+  "description": "Splat trainers store every property raw: scale as a logarithm, opacity as a logit, rotation as a (w, x, y, z) quaternion, colour as spherical-harmonic coefficients. This node reads the file and decodes it into the attributes the plugin's splat nodes use: `scale` (three standard deviations), `orient` (quaternion x y z w, Houdini's order), `opacity` (0-1), `Cd` (the base colour) and `sh_rest` (the higher SH bands, for view-dependent colour).\n\nWith a **geo** wired (raw points read by Import Mesh), that is decoded instead of the file. **Rotate** and **Uniform Scale** turn the whole cloud splat-correctly (orientations, sizes and the SH turn with it): clouds from COLMAP-based trainers usually come in upside down, Rotate X 180.",
+  "inputs": {
+   "geo": "Optional: raw splat points to decode instead of reading the file."
+  },
+  "outputs": {
+   "geo": "One point per splat with scale, orient, opacity, Cd, sh_rest.",
+   "report": "Splats, SH degree, mean opacity, median scale."
+  },
+  "params": {
+   "filename": "The .ply (relative paths: ComfyUI's input folder).",
+   "rotate_x": "Rotation applied to the whole cloud (degrees).",
+   "scale": "Uniform scale applied to the whole cloud."
+  },
+  "houdini_notes": "Houdini 21/22 reads splats with the GSplat SOPs into its own packed GSplat primitive; here they are ordinary points with attributes, so every point node works on them."
+ },
+ "PCG_SplatsExport": {
+  "summary": "Writes splats as a 3DGS .ply any splat viewer opens.",
+  "description": "The inverse of Splats Import: encodes `scale`, `orient`, `opacity`, `Cd` and `sh_rest` back into the trainers' raw layout (log scale, logit opacity, w x y z rotation, SH coefficients) and writes a binary little-endian .ply under ComfyUI/output/. Missing attributes get defaults (pscale or 0.01, the identity rotation, opacity 1, white). A cloud read, cropped and turned in the graph goes straight back into a web viewer or an engine plugin.",
+  "inputs": {
+   "geo": "Splat points (as Splats Import makes them)."
+  },
+  "outputs": {
+   "path": "The written file, relative to the output folder."
+  },
+  "params": {
+   "filename": "Output file under ComfyUI/output/ (.ply is added)."
+  }
+ },
+ "PCG_SplatsEdit": {
+  "summary": "Moves, turns, scales, crops and cleans Gaussian splats.",
+  "description": "Transforms splats correctly: positions, orientations (the rotation composed onto `orient`), sizes (`scale` times the uniform scale) and the view-dependent colour (the SH bands rotated, so a highlight seen from the left is still seen from the left of the turned object). **Crop** keeps the splats inside (or, with *Keep Outside*, outside) a box or a sphere; **Min Opacity** drops faint floaters and **Max Scale** the huge background blobs trainers leave around a scene.",
+  "inputs": {
+   "geo": "Splat points."
+  },
+  "outputs": {
+   "geo": "The edited splats.",
+   "report": "Splats kept and removed."
+  },
+  "params": {
+   "tx": "Translation.",
+   "rx": "Rotation (degrees, XYZ order).",
+   "uniform_scale": "Uniform scale.",
+   "crop": "None, Box or Sphere.",
+   "center_x": "Centre of the crop shape.",
+   "size_x": "Box size.",
+   "radius": "Sphere radius.",
+   "invert": "Keep the splats outside the shape.",
+   "min_opacity": "Drop splats fainter than this.",
+   "max_scale": "Drop splats whose largest axis is longer than this (0: no limit)."
+  },
+  "houdini_notes": "Covers GSplat Transform / Crop / Clean style editing. Unlike the plain Transform node, it rotates orient and the spherical harmonics too."
+ },
+ "PCG_SplatsRender": {
+  "summary": "Renders Gaussian splats through a PCG camera (EWA splatting with view-dependent colour).",
+  "description": "A splat renderer for previews and for feeding the image pipeline: each Gaussian's 3D covariance is projected with the camera's perspective Jacobian (EWA splatting, with a 0.3 pixel low-pass), the splats are sorted by depth and alpha-blended front to back, and the colour comes from the spherical harmonics in the view direction up to **SH Degree**. Works with perspective and orthographic cameras.\n\nOutputs an IMAGE (over **Background**) and a COP with `C`, `C_alpha` and `C_depth` (alpha-weighted camera depth) for compositing, depth ControlNets or masks. Vectorised: a few hundred thousand splats render in seconds on the CPU.",
+  "inputs": {
+   "geo": "Splat points.",
+   "cam": "The camera (Camera node)."
+  },
+  "outputs": {
+   "image": "The render over the background.",
+   "cop": "C, C_alpha, C_depth.",
+   "report": "Splats, coverage, time."
+  },
+  "params": {
+   "sh_degree": "Spherical-harmonic bands used for colour (0: base colour only).",
+   "scale_mult": "Multiplies every splat's size.",
+   "opacity_mult": "Multiplies every splat's opacity.",
+   "background": "Background colour (three numbers)."
+  },
+  "houdini_notes": "Houdini shows GSplats in the viewport and renders them in Karma; this is the viewport-style rasteriser as a node. Rasterize GSplats (COP) remains the orthographic bake onto a plane."
+ },
+ "PCG_COPOceanFoam": {
+  "topic": "cop-sim",
+  "summary": "Accumulated ocean foam: whitecaps that linger behind the crests that made them.",
+  "description": "The Ocean node's foam is instantaneous: it shows where the surface is being compressed right now. Real whitecaps linger and fade. This node evaluates the same waves (same spectrum parameters and seed as Ocean) at earlier times, **History** seconds back in **Step** increments, and integrates the fresh foam with an exponential **Decay**: foam builds up where crests break and trails off behind them.\n\nThe foam lives in the rest (undisplaced) space, so displacing a mesh with Ocean's `_disp` layer moves the foam along with the crests. **Breakup** multiplies by a tiling noise **Breakup Scale** metres across and re-thresholds, tearing the foam sheets into streaks. With History 0 the result is exactly Ocean's foam.\n\nLayers: `foam` (accumulated, 0-1), `foam_fresh` (the instantaneous foam) and `foam_cusp` (where the crest folds over itself, J < 0: where spray starts).",
+  "inputs": {
+   "cop": "Optional: layers are added to it (its resolution is used)."
+  },
+  "outputs": {
+   "cop": "foam, foam_fresh, foam_cusp.",
+   "report": "Steps, foam coverage, fresh coverage, cusp share."
+  },
+  "params": {
+   "size": "Width of the ocean patch in metres (as Ocean).",
+   "wind_speed": "Wind speed (m/s).",
+   "wind_direction": "Wind direction (degrees).",
+   "amplitude": "Spectrum amplitude.",
+   "align": "How strongly waves align with the wind.",
+   "small_cut": "Shortest waves kept (m).",
+   "time": "Time (s).",
+   "choppiness": "Horizontal displacement scale.",
+   "rand_seed": "Same seed as Ocean for the same waves.",
+   "threshold": "Compression at which foam starts (as Ocean's Foam Threshold).",
+   "history": "How many seconds of earlier waves are integrated (0: Ocean's instantaneous foam).",
+   "step": "Time between the evaluations (s).",
+   "decay": "How long foam lingers (s): the time it takes to fade to about a third.",
+   "generation": "How fast breaking crests make foam.",
+   "breakup": "How much the noise tears the foam (0: off).",
+   "breakup_scale": "Size of the breakup noise (m).",
+   "out_layer": "Name of the foam layer (fresh and cusp get suffixes).",
+   "resolution_x": "Resolution without an input image."
+  },
+  "houdini_notes": "Houdini 22 splits the ocean into spectrum, evaluation and foam tools; foam in Houdini is usually particles from a FLIP / whitewater sim or the Ocean Evaluate cusp mask. This is a 2D foam map integrated over the spectrum's own history, no simulation."
+ },
+ "PCG_COPPond": {
+  "topic": "cop-sim",
+  "summary": "Rain falling on still water: expanding ripple rings, tiling height and normal maps.",
+  "description": "A 2D wave equation on a tiling grid **Size** metres wide, in physical units: raindrops land at random places and times (**Rain Rate** drops per square metre per second, the same seed giving the same rain), each a small dent (**Drop Radius**, **Drop Depth**) that sends out a ring travelling at **Wave Speed** and fading with **Damping**. The pond is simulated from 0 to **Time**, so an animation is the same pond at successive Times (plug the Frame node's time in).\n\nLayers: `pond` (height in metres) and `pond_N` (tangent-space normal, as Ocean's). Add the height to an ocean or use the normal on a puddle mask for wet streets.",
+  "inputs": {
+   "cop": "Optional: layers are added to it (its resolution is used)."
+  },
+  "outputs": {
+   "cop": "pond and pond_N.",
+   "report": "Steps, drops, time step, max height."
+  },
+  "params": {
+   "size": "Width of the patch (m).",
+   "time": "Simulated time (s).",
+   "rain_rate": "Drops per m² per second.",
+   "drop_radius": "Radius of a drop's dent (m).",
+   "drop_depth": "Depth of a drop's dent (m).",
+   "wave_speed": "Speed of the rings (m/s).",
+   "damping": "How fast the rings fade (per second).",
+   "rand_seed": "Which rain.",
+   "out_layer": "Name of the height layer (the normal gets _N).",
+   "resolution_x": "Resolution without an input image."
+  },
+  "houdini_notes": "Matches the rain-on-water use of Houdini's ripple / pond tools. Ripple (COP) remains the step-based solver with sources and walls."
+ },
+ "PCG_COPPaint": {
+  "topic": "cop-composite",
+  "summary": "Paint masks and colour fixes with a brush: strokes stored on the node, rasterised onto layers.",
+  "description": "Open the node's **Paint…** dialog (the button, or the right-click menu) and paint over the wired image's preview: layer, colour or value, radius, hardness, opacity and a blend mode per stroke. The strokes are saved in the node as JSON and rasterised when the graph runs, so the painting is part of the graph: re-runs, a different resolution or a changed upstream image all re-apply the same strokes.\n\nModes: *over* (towards the colour), *add*, *subtract*, *multiply*, *max*, *min*, *erase* (towards 0). A stroke does not build up over itself (its dabs combine by max), strokes apply in order, each on its own layer, so one node can paint a mask and a colour fix together; a missing layer is created with as many channels as the colour has. Pen pressure scales the radius.\n\nThe JSON can be written by hand or generated: `[{\"layer\": \"mask\", \"color\": [1], \"radius\": 0.03, \"hardness\": 0.5, \"opacity\": 1, \"mode\": \"over\", \"points\": [[u, v], ...]}]` with u, v in 0-1, v up, and the radius as a share of the image width.",
+  "inputs": {
+   "cop": "Optional: the image to paint on (its layers are kept)."
+  },
+  "outputs": {
+   "cop": "The painted layers.",
+   "report": "Strokes and the layers they touched."
+  },
+  "params": {
+   "strokes": "The strokes (JSON), written by the Paint dialog.",
+   "default_layer": "Layer for strokes that do not name one.",
+   "spacing": "Distance between dabs along a stroke, as a share of the radius.",
+   "resolution_x": "Resolution without an input image."
+  },
+  "houdini_notes": "Copernicus paints interactively in the viewport onto layers; here the strokes are node data painted in a dialog. No smudge or clone brushes, and no painting on 3D geometry (Paint 3D)."
+ },
+ "PCG_COPImportMask": {
+  "topic": "cop-utility",
+  "summary": "ComfyUI MASK into a COP layer: the bridge from segmentation nodes (SAM, background removal) to the COP chain.",
+  "description": "Brings a ComfyUI MASK, as segmentation nodes, background removers and the mask editor give it, into the COP chain as a one-channel layer. Like COP Import it flips v once (a MASK's row 0 is the top of the picture, a COP's the bottom), so the mask lines up with an image imported from the same picture. With a **cop** wired the layer is added to it; the two must have the same resolution (COP Resize first otherwise).\n\nUse it with depth and segmentation nodes from other packs: their IMAGE outputs go in through COP Import, their MASK outputs through this node, and from there masks drive COP compositing, Paint, the terrain masks or Splat Map.",
+  "inputs": {
+   "mask": "A ComfyUI MASK (B, H, W).",
+   "cop": "Optional: the image to add the layer to."
+  },
+  "outputs": {
+   "cop": "The mask as a layer (with the cop's layers when one is wired)."
+  },
+  "params": {
+   "layer": "Name of the layer.",
+   "batch_index": "Which mask of a batch."
+  },
+  "houdini_notes": "Copernicus imports masks as files or from other COP networks; this is the ComfyUI side of that, like COP Import for IMAGE."
+ }
+}
