@@ -288,8 +288,8 @@ check("pixels mode can also write Index Attrib: offsets and uv match (x + y·8)"
 check("  Layer Attrib takes the Mask Layer's value (all 1 here)", A(g, "lv").tolist() == [1] * g.npoints)
 check("empty attribute name = not written", "ix" not in run(LTP, cop=RAMP).attribs[POINT])
 check("panel check_layout is empty", PANEL.check_layout(LTP, M[LTP].INPUT_TYPES()) == [])
-check("new parameters appended at the end", names(LTP)[-4:] == ["layer_attrib", "index_attrib", "set_positions",
-                                          "ignore_minus_one"])
+check("new parameters appended at the end", names(LTP)[-5:] == ["layer_attrib", "index_attrib", "set_positions",
+                                          "ignore_minus_one", "density_per_area"])
 
 
 

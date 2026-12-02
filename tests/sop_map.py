@@ -549,6 +549,7 @@ EXTRA = {
  "PCG_ExportMesh": "Writes glTF (.glb) / OBJ: UV, normals, tangents, vertex colors, material slots, texture references (corresponds to ROP Geometry Output / ROP FBX)",
  "PCG_ExportInstances": "Points -> instance table CSV / JSON (for an engine's instancing system; transforms are read the same way as Copy to Points)",
  "PCG_GeoToJSON": "Geometry -> JSON (for an LLM to read the layout)",
+ "PCG_GroundCoverLibrary": "Ground cover pieces for scattering (grass clumps, flowers, clover, pebbles, twigs); Houdini builds these by hand or with Labs' foliage tools",
  "PCG_TreeGenerator": "Procedural tree asset (SideFX Labs' tree tools / SpeedTree): branches as tubes, leaves as cards",
  "PCG_CityBlock": "A city block generator packaged as one node (a digital asset holding a network, expanded when it runs)",
  "PCG_WorldManifest": "World.json + per-tile streaming manifests read back from the exported files (an engine import reads one file)",

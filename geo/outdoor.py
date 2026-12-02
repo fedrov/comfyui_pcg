@@ -94,7 +94,7 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
                    report=None, tex_cop=None, clouds=0.0, cloud_seed=0, sky_samples=32, compute="auto",
                    detail_cop=None, splat_cop=None, extra=None, aux=None, snow_line=0.0, snow_amount=0.0,
                    wetness=0.0, emit_attrib="emit", lights=None, light_range=40.0, weather_attrib="weather",
-                   translucency_attrib="translucency", rain=0.0):
+                   translucency_attrib="translucency", rain=0.0, grade="none"):
     """
     (H, W, 3) float32 sRGB 0..1, row 0 = top. cam: a Camera node dict (its projection is forced to perspective).
     extra: a second geometry drawn with geo without merging the two (each is rasterized on its own and the nearer
@@ -151,7 +151,7 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
     D = rays(*np.meshgrid(np.arange(H, dtype=np.float32), np.arange(W, dtype=np.float32), indexing="ij"))
     if not have:
         sk_ = K.clouds(D.reshape(-1, 3), L, sky_radiance(D.reshape(-1, 3), L), clouds, cloud_seed)
-        return _develop(sk_.reshape(H, W, 3).astype(np.float32), exposure, k)
+        return _develop(sk_.reshape(H, W, 3).astype(np.float32), exposure, k, grade)
 
     parts = [geo] + ([extra] if extra is not None and extra.npoints > 0 and extra.nprims > 0 else [])
     tex = S.parse_textures(textures)
@@ -529,7 +529,7 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
     if float(rain) > 0:
         _rain(lin_img, dist, valid, wet_img, float(rain), k, sky_flat)
         stage("rain")
-    out = _develop(lin_img, exposure, k)
+    out = _develop(lin_img, exposure, k, grade)
     stage("tone and downsample")
     return out
 
@@ -809,14 +809,41 @@ def _haze_colour(Dv, L, sun):
     return base * 0.9 + np.asarray(sun)[None] * (0.015 + 0.03 * hg)
 
 
-def _develop(lin, exposure, k):
-    """Linear HDR frame -> display: bloom, vignette, exposure, AgX tone curve, supersample down."""
+GRADES = ("none", "natural")
+_LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+
+def _foliage(lin, amt=2.0):
+    """Linear: green-dominant colours turned a little toward yellow and desaturated (sunlit leaves and grass are an
+    olive green, not the saturated green an albedo times a blue-ish sky light gives). Grey, red, blue: unchanged."""
+    r, g, b = lin[..., 0], lin[..., 1], lin[..., 2]
+    gm = np.clip((g - np.maximum(r, b)) / np.maximum(g, np.float32(1e-4)), 0.0, 1.0)
+    out = lin.copy()
+    out[..., 0] += np.float32(0.35 * amt) * gm * (g - r)
+    lum = (lin @ _LUMA)[..., None]
+    return lum + (out - lum) * (1.0 - np.float32(0.25 * amt) * gm)[..., None]
+
+
+def _finish_grade(img):
+    """Display-referred 0..1: lift the darks (black stays black), warm highlights / cool shadows, a touch of
+    contrast, a little less saturation."""
+    img = img + np.float32(0.15) * (1.0 - img) ** 3 * img / (img + np.float32(0.08))
+    lum = (img @ _LUMA)[..., None]
+    img = img + (lum - 0.5) * np.array([0.04, 0.01, -0.05], np.float32)
+    return K.grade(img, contrast=1.05, saturation=0.95).astype(np.float32)
+
+
+def _develop(lin, exposure, k, grade="none"):
+    """Linear HDR frame -> display: bloom, vignette, exposure, AgX tone curve, (grade), supersample down.
+    grade "natural": _foliage before the tone curve, _finish_grade after it."""
     lin = K.bloom(lin * np.float32(exposure * 0.8))
     lin = K.vignette(lin)
     img = np.empty_like(lin)
+    nat = str(grade) == "natural"
     rows = max(1, (1 << 20) // max(lin.shape[1], 1))
     for r0 in range(0, lin.shape[0], rows):
-        img[r0:r0 + rows] = K.agx(lin[r0:r0 + rows])
+        c_ = lin[r0:r0 + rows]
+        img[r0:r0 + rows] = _finish_grade(K.agx(_foliage(c_))) if nat else K.agx(c_)
     return S._finish(img, k)
 
 

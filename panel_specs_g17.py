@@ -212,9 +212,10 @@ SPECS = {
     "PCG_LeafCardTexture": {
         "order": ["kind", "resolution", "leaves", "leaf_color", "stem_color", "variation", "rand_seed", "prefix"],
         "inputs": {
-            "kind": {"label": "Kind", "menu": _m("broadleaf", "Broadleaf Twig", "conifer", "Conifer Spray")},
+            "kind": {"label": "Kind", "menu": _m("broadleaf", "Broadleaf Twig", "conifer", "Conifer Spray", "grass",
+                                                 "Grass Tuft", "meadow", "Meadow Tuft")},
             "resolution": {"label": "Resolution"},
-            "leaves": {"label": "Leaves", "help": "Leaves on the twig (conifer: side shoots)"},
+            "leaves": {"label": "Leaves", "help": "Leaves on the twig (conifer: side shoots; grass: blades)"},
             "leaf_color": {"label": "Leaf Color", "section": "Colour", "sep": True,
                            "help": "White: a shading pattern for basecolor_tint to colour per card"},
             "stem_color": {"label": "Stem Color"},
@@ -238,6 +239,19 @@ SPECS = {
             "setback_floors": {"label": "Setback Floors", "section": "Setbacks", "sep": True,
                                "help": "How many floors lower a tall building's street front stops (0: none)"},
             "setback_min": {"label": "Setback Min", "help": "From how many floors a building steps back"},
+        },
+    },
+    "PCG_GroundCoverLibrary": {
+        "order": ["variants", "grass_height", "blade_width", "lod", "rand_seed", "style"],
+        "inputs": {
+            "variants": {"label": "Variants", "help": "Versions of each kind (grass0, grass1 ...)"},
+            "grass_height": {"label": "Grass Height", "help": "Scales the grasses and the flowers' stems"},
+            "blade_width": {"label": "Blade Width"},
+            "lod": {"label": "LOD", "help": "1: only the grasses, thinned for the middle distance, named ..._l1"},
+            "rand_seed": {"label": "Seed"},
+            "style": {"label": "Style", "menu": _m("blades", "Blades", "cards", "Cards"),
+                      "help": "Cards: grasses and flowers as crossed cards (M_GrassCard / M_GrassMeadow) for Leaf "
+                              "Card Texture's grass / meadow kinds"},
         },
     },
 }

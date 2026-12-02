@@ -555,5 +555,22 @@ for k, (s_, ref) in CM.M.items():
     st[s_] = st.get(s_, 0) + 1
 check(f"Copernicus comparison table complete: todo = 0 ({st})", st.get("todo", 0) == 0)
 
+sec("Layer to Points: Density per Area")
+_dl = np.zeros((40, 40, 1)); _dl[:, 20:] = 2.0                      # 2 per m² on the right half of a 10 m image
+_imd = mk(d=_dl)
+_ga = GI.layer_to_points(_imd, "scatter", density_layer="d", attribs="", world_size=10.0, seed=3, density_per_area=True)
+_Pa = np.asarray(_ga.get(POINT, "P"))
+_gb = GI.layer_to_points(_imd, "scatter", count=37, density_layer="d", attribs="", world_size=10.0, seed=3)
+_dl2 = _dl.copy(); _dl2[:, :20] = 0.5
+_gc = GI.layer_to_points(mk(d=_dl2), "scatter", density_layer="d", attribs="", world_size=10.0, seed=3, density_per_area=True)
+_Pc = np.asarray(_gc.get(POINT, "P"))
+_ext = (_Pa[:, 0] > -0.05).all()
+check(f"density per area: {_ga.npoints} points for 2 per m² over 50 m² (about 100), all on the dense half; "
+      f"negative control, off: Count ({_gb.npoints}) whatever the density",
+      80 < _ga.npoints < 120 and _ext and _gb.npoints == 37)
+check(f"  0.5 per m² beside 2 per m²: {int((_Pc[:, 0] < 0).sum())} and {int((_Pc[:, 0] >= 0).sum())} (about 25 and 100: "
+      "the low half is not starved by the high one)",
+      15 < (_Pc[:, 0] < 0).sum() < 38 and 80 < (_Pc[:, 0] >= 0).sum() < 120)
+
 print(f"\n{sum(OK)}/{len(OK)} passed")
 sys.exit(0 if all(OK) else 1)

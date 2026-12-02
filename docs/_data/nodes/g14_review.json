@@ -373,16 +373,16 @@
  },
  "PCG_LeafCardTexture": {
   "topic": "cop-generate",
-  "summary": "Draws the colour and cutout of a foliage card: a broadleaf twig or a conifer needle spray.",
-  "description": "A tree made of leaf cards reads as a cloud of green quads unless each card is cut out to a twig of leaves. This node draws that texture.\n\n- **Broadleaf Twig**: a stem rising from the bottom centre, ovate leaves on alternate sides on short petioles (a lighter midrib, faint veins, darker toward the edge), each leaf its own shade, and one at the tip.\n- **Conifer Spray**: a stem with side shoots, all covered in needles that point forward and out, shorter toward each tip.\n\nThe twig is rooted at uv (0.5, 0) with v up, the way Tree Generator's cards stand on their branch. The image has two layers: `<Prefix>_C`, the linear colour (Leaf Color times the pattern), and `<Prefix>_alpha`, antialiased. The colour is carried a few texels past the leaves, so mip levels and bilinear lookups at the cutout's edge stay green instead of fading to black.\n\nWith Prefix set to the card material's name, Geometry Preview's `basecolor = @{material}_C` and `alpha = @{material}_alpha` find the layers (connect it to `textures_cop` or merge it into the layer library on `detail_cop`); add `alpha_shadow = <material>` so the cards still cast shadows. With Leaf Color white the colour is only a shading pattern, and `basecolor_tint` colours it per card by `Cd`.",
+  "summary": "Draws the colour and cutout of a foliage card: a broadleaf twig, a conifer needle spray, or a grass or meadow tuft.",
+  "description": "A tree made of leaf cards reads as a cloud of green quads unless each card is cut out to a twig of leaves. This node draws that texture.\n\n- **Broadleaf Twig**: a stem rising from the bottom centre, ovate leaves on alternate sides on short petioles (a lighter midrib, faint veins, darker toward the edge), each leaf its own shade, and one at the tip.\n- **Conifer Spray**: a stem with side shoots, all covered in needles that point forward and out, shorter toward each tip.\n- **Grass Tuft**: Leaves blades rising from along the bottom edge, tapered and curved, leaning out from the middle, darker at the base than at the tip, a few of them dry straw: the texture of a ground cover card (Ground Cover Library, Style Cards).\n- **Meadow Tuft**: the same, thinner, with flowering stems among the blades (white, yellow and violet heads with a yellow centre).\n\nThe twig is rooted at uv (0.5, 0) with v up, the way Tree Generator's cards stand on their branch. The image has two layers: `<Prefix>_C`, the linear colour (Leaf Color times the pattern), and `<Prefix>_alpha`, antialiased. The colour is carried a few texels past the leaves, so mip levels and bilinear lookups at the cutout's edge stay green instead of fading to black.\n\nWith Prefix set to the card material's name, Geometry Preview's `basecolor = @{material}_C` and `alpha = @{material}_alpha` find the layers (connect it to `textures_cop` or merge it into the layer library on `detail_cop`); add `alpha_shadow = <material>` so the cards still cast shadows. With Leaf Color white the colour is only a shading pattern, and `basecolor_tint` colours it per card by `Cd`.",
   "inputs": {},
   "outputs": {
    "cop": "The card texture: <Prefix>_C and <Prefix>_alpha."
   },
   "params": {
-   "kind": "Broadleaf Twig or Conifer Spray.",
+   "kind": "Broadleaf Twig, Conifer Spray, Grass Tuft or Meadow Tuft.",
    "resolution": "Width and height in pixels (the card is square).",
-   "leaves": "Leaves on the twig, the last one at the tip (conifer: the number of side shoots).",
+   "leaves": "Leaves on the twig, the last one at the tip (conifer: the number of side shoots; grass: the blades; meadow: the blades, with one flower for every eight).",
    "leaf_color": "Multiplies the leaves' pattern; linear, like every COP colour (the default is the sRGB green 0.26 0.40 0.13 decoded). White gives a shading pattern for basecolor_tint to colour.",
    "stem_color": "The twig's colour (linear: the default is a dark brown).",
    "variation": "How much each leaf's shade and hue differs from the others.",
@@ -413,5 +413,22 @@
    "setback_min": "From how many floors a building steps back."
   },
   "houdini_notes": "An HDA wrapping a building-kit network (like SideFX's city-building examples): the parameters on the asset, the network inside. Here the network is stored with the plugin and expanded at run time."
+ },
+ "PCG_GroundCoverLibrary": {
+  "summary": "The small things of a close view: grass clumps, tall and dry grass, wildflowers, clover, pebbles, twigs, ready to scatter.",
+  "description": "Builds the pieces a meadow or a roadside is made of up close, each kind in **Variants** versions at the origin (y up, base at y = 0) and tagged with the prim attribute `kind` (`grass0`, `grass_tall2`, `flower_white1`, `pebble3` ...):\n\n- *grass*: a clump of 22-32 curved, tapering blades (two bends each), 0.16-0.42 m; *grass_tall* to 0.75 m with seed heads; *grass_dry* straw-coloured, leaning out;\n- *clover*: a low mat of three-lobed leaves; *flower_white*, *flower_yellow*, *flower_violet*: three stems with five to seven petals above the grass;\n- *pebble*: one to four squashed, jittered stones of 3-12 cm (20 faces each); *twig*: a short stick.\n\nScatter points that carry the kind they want and **Copy to Points** with *Piece Attribute* `kind` lay them out. With **LOD** 1 the library holds only the grasses, with a third of their blades (wider, one bend each), named `..._l1`: merge both libraries and give the points beyond a dozen metres the `_l1` names, as an engine's LOD switch would.\n\nBlades and petals carry the ground's up as `N` (seen from either side they shade like the ground), `translucency` 0.45 (the sun shines through) and `weather` 0.2 (rain and snow mostly skip them); their `Cd` runs dark at the base to light at the tip, multiplied with the instance's colour.\n\n**Style** *Cards* makes the grasses and flowers crossed cards instead: three upright quads at 60 degrees (two at LOD 1) with uv 0..1 over each and the prim attribute `material` -- `M_GrassCard` on the grasses, `M_GrassMeadow` on the flowers. Give them Leaf Card Texture's *Grass Tuft* (Leaf Color white, Prefix M_GrassCard) and *Meadow Tuft* (Prefix M_GrassMeadow) textures, `alpha = @{material}_alpha` and `basecolor_tint = M_GrassCard`: each clump's colour tints its tuft, and a card shows a few dozen blades for two triangles, many times the density of blades for the same memory. Clover, pebbles and twigs stay geometry.",
+  "inputs": {},
+  "outputs": {
+   "geo": "Every kind in every variant, prim attribute kind.",
+   "report": "Prims, points, kinds, LOD, style."
+  },
+  "params": {
+   "variants": "Versions of each kind.",
+   "grass_height": "Scales the grasses and the flower stems.",
+   "blade_width": "Scales the blades' width.",
+   "lod": "0: every kind, full detail; 1: only the grasses, thinned for the middle distance (names end in _l1).",
+   "rand_seed": "Another seed, other variants.",
+   "style": "Blades: the grasses and flowers as geometry. Cards: as crossed alpha cards (material M_GrassCard / M_GrassMeadow, uv)."
+  }
  }
 }

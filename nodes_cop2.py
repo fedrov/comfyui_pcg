@@ -2911,18 +2911,22 @@ class PCG_COPLayerToPoints:
                              "layer_attrib": _s(),
                              "index_attrib": _s(),
                              "set_positions": _b(True),
-                             "ignore_minus_one": _b(True)}}
+                             "ignore_minus_one": _b(True)},
+                "optional": {
+                    # appended: scatter with Density Layer in points per square world unit (Count ignored: as many
+                    # as the density asks for); off = Count points, the density relative, as before
+                    "density_per_area": _b(False)}}
 
     def run(self, cop, mode, mask_layer, threshold, stride, count,
             density_layer, height_layer, height_scale, attribs, plane,
             world_size, jitter, rand_seed, layer_attrib="", index_attrib="",
-            set_positions=True, ignore_minus_one=True):
+            set_positions=True, ignore_minus_one=True, density_per_area=False):
         return (_gi.layer_to_points(cop, mode, mask_layer, threshold, stride,
                                     count, density_layer, height_layer,
                                     height_scale, attribs, plane, world_size,
                                     jitter, rand_seed, layer_attrib,
                                     index_attrib, set_positions,
-                                    ignore_minus_one),)
+                                    ignore_minus_one, density_per_area),)
 
 
 @_node

@@ -518,14 +518,38 @@ iso, ani = grazing(1.0), grazing(8.0)
 same = grazing(1.0)
 band = slice(30, 40)                                    # a band of the plane well into the distance (row 0 = bottom)
 c_iso, c_ani = float(iso[band, 20:108].std()), float(ani[band, 20:108].std())
-check("at a grazing angle the footprint takes the short axis (up to 8x): the checker keeps its contrast; "
-      "negative control, the long axis (isotropic) blurs it toward grey", c_ani > 1.5 * c_iso and c_ani > 0.05,
+check("at a grazing angle the footprint takes the short axis (up to 8x, in taps along the long one): the checker "
+      "keeps its contrast; "
+      "negative control, the long axis (isotropic) blurs it toward grey (a single tap kept more 'contrast', part of it "
+      "aliasing: the moire check below)", c_ani > 1.3 * c_iso and c_ani > 0.05,
       (round(c_iso, 3), round(c_ani, 3)))
 far = slice(30, 40)
 check("  a dense mesh is filtered in the distance (across face edges): far rows fade toward the mean 0.5 under "
       "isotropic filtering instead of keeping the full checker (the footprint used to be 0 there)",
       float(same[far, 20:108].std()) < 0.15 and abs(float(same[far, 20:108].mean()) - 0.5) < 0.05,
       round(float(same[far, 20:108].std()), 3))
+# moire: one tap from the short axis's mip skips texels along the long axis and folds the checker into bands; the
+# taps along it average them out. Blurred over a few pixels, a properly filtered checker is flat grey
+_one = S._sample_aniso
+
+
+def _single(chain, uv, fp):
+    fp = np.asarray(fp, np.float32)
+    lo, hi = fp[:, 0], np.abs(fp[:, 1:3]).max(-1)
+    return S.sample_mip(chain, uv, np.where(lo > 0, np.maximum(lo, hi / 8.0), hi))
+
+
+S._sample_aniso = _single
+try:
+    one = grazing(8.0)
+finally:
+    S._sample_aniso = _one
+from scipy.ndimage import gaussian_filter  # noqa: E402
+mo_new = float(gaussian_filter(ani, 2.5)[band, 20:108].std())
+mo_old = float(gaussian_filter(one, 2.5)[band, 20:108].std())
+check("  no moire: blurred over a few pixels the far checker is flat with taps along the long axis; negative "
+      "control, one tap from the short axis's mip leaves bands", mo_new < 0.6 * mo_old, (round(mo_new, 4),
+                                                                                       round(mo_old, 4)))
 
 
 sec("11. Terrain layers: tiled maps blended by masks (an engine's landscape material)")

@@ -388,7 +388,9 @@ else:
                 g_ = out[0]
                 return {"P": np.asarray(g_.get(POINT, "P"), np.float32).copy(), "N": np.asarray(g_.get(POINT, "N"),
                                                                                                np.float32).copy(),
-                        "prims": g_.nprims}
+                        "prims": g_.nprims,
+                        "mats": (dict(zip(*np.unique(np.asarray(g_.get(PRIM, "material")).reshape(-1).astype(str),
+                                                     return_counts=True))) if g_.has(PRIM, "material") else {})}
             def _pts(out):
                 return np.asarray(out[0].get(POINT, "P"), np.float32).copy()
             def _bld(out):
@@ -470,7 +472,11 @@ else:
                 from comfyui_pcg.geo.cop.pixel import getn as _g
                 return {k: _g(out[0], k)[..., 0].astype(np.float32) for k in ("farm", "field_id", "town", "ForestFloor", "N", "fieldw", "tring", "upb")} | {
                     "Nz": _g(out[0], "N")[..., 2].astype(np.float32)}
-            cap = {"Grass tufts": _grass, "Close range: material terrain": _pts, "Material: terrain": _pts,
+            def _gcov(out):
+                g_ = out[0]
+                return {"P": np.asarray(g_.get(POINT, "P"), np.float32).copy(),
+                        "kind": np.asarray(g_.get(POINT, "kind")).reshape(-1).astype(str)}
+            cap = {"Ground cover: kinds, turn, size, the meadow's colour": _gcov, "Ground cover": _grass, "Close range: material terrain": _pts, "Material: terrain": _pts,
                    "Terrain: full map + close range": lambda out: out[0].npoints,
                    "Buildings (Building Generator)": _bld, "Towns: numbered (and where their centre is)": _towns, "Lanes": lambda out: _lanes(out), "Valley: cards' uv on their frame": _cards,
                    "Valley: the towns at that LOD": _lods, "Valley: city blocks: P, N, uv, Cd, the material":
@@ -1270,21 +1276,38 @@ else:
                   "the towns' LOD switch), none beyond", kq_ is not None and kq_["n"] > 1000 and kq_["lod"] == [0]
                   and np.hypot(kq_["P"][:, 0] - vxz_[0], kq_["P"][:, 1] - vxz_[1]).max() < 420,
                   kq_ and (kq_["n"], kq_["lod"]))
-            # grass (preview only): tufts around the road camera, dense at the camera, on the ground, off the road
-            gg_ = cap["got"].get("Grass tufts")
-            if gg_ is None:
-                check("grass: the Grass tufts node ran", False)
+            # ground cover (preview only): plants round the road camera, dense at the camera, in its view, on the
+            # ground, off the road (pebbles on the verges)
+            gp_, gg_ = cap["got"].get("Ground cover: kinds, turn, size, the meadow's colour"), cap["got"].get("Ground cover")
+            if gp_ is None or gg_ is None:
+                check("ground cover: the Ground cover nodes ran", False)
             else:
-                GP = gg_["P"].reshape(-1, 30, 3)                    # six blades of five points, the first two at the base
-                base = GP[:, [5 * b_ + k_ for b_ in range(6) for k_ in (0, 1)]].mean(1)
-                ntuft = len(base)
+                base, kind = gp_["P"], gp_["kind"]
+                ng = len(base)
                 rr = np.hypot(base[:, 0] - MW.CAM3[0], base[:, 2] - MW.CAM3[2])
-                check(f"grass: {ntuft} tufts of six two-segment blades, all within 141 m of the road camera",
-                      30000 < ntuft < 90000 and gg_["prims"] == 12 * ntuft and rr.max() < 141.0, round(float(rr.max()), 1))
-                near = (rr < 10).sum() / (np.pi * 100)
-                far = ((rr > 60) & (rr < 100)).sum() / (np.pi * (100 ** 2 - 60 ** 2))
-                check(f"  {near:.1f} per m² within 10 m of the camera, {far:.2f} per m² at 60-100 m (1 / distance², floor 2)",
-                      near > 5 * far and far > 0.2, (round(near, 2), round(far, 3)))
+                fw = np.array(MW.GC_FWD)
+                cs = ((base[:, 0] - MW.CAM3[0]) * fw[0] + (base[:, 2] - MW.CAM3[2]) * fw[1]) / np.maximum(rr, 1e-3)
+                check(f"ground cover: {ng} plants, all within 141 m of the road camera and in its view (or at its feet)",
+                      10000 < ng < 200000 and rr.max() < 141.0 and ((cs > 0.55) | (rr < 6)).all(),
+                      (ng, round(float(rr.max()), 1), round(float(cs[rr >= 6].min()), 3)))
+                near = (rr < 10).sum() / (np.arccos(0.6) * 100)
+                far = ((rr > 60) & (rr < 100)).sum() / (np.arccos(0.6) * (100 ** 2 - 60 ** 2))
+                # (18 per m² of grass weight at the camera, 3.6 at 60-100 m; the road and its verges take much of the
+                # first 10 m, so the measured ratio is lower than the design's 5)
+                check(f"  {near:.1f} per m² within 10 m of the camera, {far:.2f} per m² at 60-100 m (18 falling to 3.6, "
+                      "less the road)", near > 2 * far and far > 1.0, (round(near, 2), round(far, 3)))
+                lod1 = np.char.endswith(kind, "_l1")
+                grs = np.char.startswith(kind, "grass")
+                check("  grass clumps: full detail within 12 m, the thinned ones (_l1) beyond; flowers, clover, pebbles too",
+                      not lod1[grs & (rr < 11.9)].any() and lod1[grs & (rr > 12.1)].all()
+                      and all(np.char.startswith(kind, k_).any() for k_ in ("flower_", "clover", "pebble")),
+                      sorted(set(np.char.rstrip(np.char.replace(kind, "_l1", ""), "0123").tolist())))
+                ncard = int((grs | np.char.startswith(kind, "flower_")).sum())
+                ncq = int(gg_["mats"].get("M_GrassCard", 0)) + int(gg_["mats"].get("M_GrassMeadow", 0))
+                check("  grass and flowers as crossed cards (three quads a clump, two beyond 12 m; M_GrassCard, flowers "
+                      "M_GrassMeadow); clover, pebbles, twigs geometry", 2 * ncard <= ncq <= 3 * ncard
+                      and gg_["mats"].get("M_GrassMeadow", 0) > 0 and gg_["prims"] > ncq,
+                      (ncard, ncq, gg_["prims"], {k_: int(v_) for k_, v_ in gg_["mats"].items()}))
                 dP_ = cap["got"].get("Close range: material terrain")
                 if dP_ is not None:                        # the camera stands on the close-range terrain (2 m grid)
                     x0_, x1_, z0_, z1_ = MW.DETAIL_WINDOW
@@ -1294,19 +1317,21 @@ else:
                     ground = map_coordinates(gh, [(base[:, 2] - z0_) / 2, (base[:, 0] - x0_) / 2], order=1)
                 else:
                     ground = hgt(base[:, 0] + 2048, base[:, 2] + 2048)
-                gz = np.abs(base[:, 1] + 0.04 - ground)
-                check("  on the ground: tuft bases on the terrain they stand on (the close-range mesh; median < 0.15 m)",
+                gz = np.abs(base[:, 1] + 0.03 - ground)
+                check("  on the ground: the plants' bases on the terrain they stand on (the close-range mesh; median < 0.15 m)",
                       np.median(gz) < 0.15, round(float(np.median(gz)), 3))
                 kr = cKDTree(RV[:, [0, 2]] - 2048.0)
-                d_on = kr.query(base[:, [0, 2]])[0]
-                ang = np.random.default_rng(3).random(ntuft) * 2 * np.pi
-                ctrl = np.stack([MW.CAM3[0] + rr * np.cos(ang), MW.CAM3[2] + rr * np.sin(ang)], -1)
+                pl = ~np.char.startswith(kind, "pebble")
+                d_on = kr.query(base[pl][:, [0, 2]])[0]
+                ang = np.random.default_rng(3).random(int(pl.sum())) * 2 * np.pi
+                ctrl = np.stack([MW.CAM3[0] + rr[pl] * np.cos(ang), MW.CAM3[2] + rr[pl] * np.sin(ang)], -1)
                 d_ct = kr.query(ctrl)[0]
-                check(f"  off the road: {np.mean(d_on < 2):.1%} of the tufts within 2 m of a centre line; negative control, "
-                      f"the same distances from the camera at random bearings: {np.mean(d_ct < 2):.1%}",
+                check(f"  off the road: {np.mean(d_on < 2):.1%} of the plants (not the verge pebbles) within 2 m of a centre "
+                      f"line; negative control, the same distances from the camera at random bearings: {np.mean(d_ct < 2):.1%}",
                       np.mean(d_on < 2) < 0.01 and np.mean(d_ct < 2) > 0.03)
-                check("  every blade carries the ground's up as N", np.allclose(gg_["N"], [0, 1, 0], atol=1e-5))
-                del GP, base, gg_
+                check("  every blade carries the ground's up as N (the stones their own)",
+                      np.isclose(gg_["N"][:, 1], 1, atol=1e-5).mean() > 0.6)
+                del base, gg_, gp_
             # close-range terrain: a 2 m mesh over the road view, meeting the 4 m full-map mesh without a crack at its border,
             # with the detail relief inside
             dP, cP = cap["got"].get("Close range: material terrain"), cap["got"].get("Material: terrain")

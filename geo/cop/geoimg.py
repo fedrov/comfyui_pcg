@@ -45,13 +45,14 @@ def layer_to_points(img, mode="pixels", mask_layer="", threshold=0.5,
                     stride=1, count=1000, density_layer="", height_layer="",
                     height_scale=1.0, attribs="C", plane="xz", world_size=1.0,
                     jitter=0.0, seed=0, layer_attrib="", index_attrib="",
-                    set_positions=True, ignore_minus_one=True):
+                    set_positions=True, ignore_minus_one=True, density_per_area=False):
     """
     Layer to Points / Point Generate.
       pixels   one point per pixel centre (Stride skips some), only where Mask Layer >
                Threshold
       scatter  scatters Count random points by Density Layer (uniform if not given), positions
-               continuous within the pixel (not only at pixel centres)
+               continuous within the pixel (not only at pixel centres); with density_per_area the Density Layer is
+               points per square world unit (World Size across the image) and Count is not used
     Position: plane + world mapping (consistent with HeightField to Mesh, image width = World Size);
     if a Height Layer is given, the axis out of the plane is set to value x Height Scale (Y for the xz plane).
     Layers listed in Attribs are sampled per point into attributes (C -> Cd), and uv (the point's uv on the image) is also written.
@@ -100,6 +101,26 @@ def layer_to_points(img, mode="pixels", mask_layer="", threshold=0.5,
             k = ii * W + jj
             uv = uv + (np.stack([rnd(k, seed, 1), rnd(k, seed, 2)], -1)
                        - 0.5) * float(jitter) * s / np.array([W, H])
+    elif density_per_area and str(density_layer).strip():
+        # as many candidates as the densest pixel asks for over the whole image, each kept with density / max:
+        # the expected count in a pixel is its density times its area
+        d = np.clip(getn(img, density_layer)[..., 0], 0, None)
+        dm = float(d.max())
+        area = float(world_size) ** 2 * H / W
+        nc = int(np.ceil(dm * area)) if dm > 0 else 0
+        if nc > 50_000_000:
+            raise ValueError(f"Layer to Points: Density per Area asks for {nc} candidates (max density {dm:g} over "
+                             f"{area:g} square units); lower the density or World Size")
+        k = np.arange(nc)
+        u = rnd(k, seed, 1)
+        v = rnd(k, seed, 2)
+        jj0 = np.clip((u * W).astype(int), 0, W - 1)
+        ii0 = np.clip((v * H).astype(int), 0, H - 1)
+        acc = rnd(k, seed, 3) * dm < d[ii0, jj0]
+        u, v = u[acc], v[acc]
+        uv = np.stack([u, v], -1)
+        jj = np.clip((u * W).astype(int), 0, W - 1)
+        ii = np.clip((v * H).astype(int), 0, H - 1)
     else:
         n = int(count)
         k = np.arange(n * 8)

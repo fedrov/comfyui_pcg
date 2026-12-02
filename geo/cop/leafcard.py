@@ -6,6 +6,9 @@ that a crown reads as leaves instead of a cloud of green quads.
               a lighter midrib, darker edges, each leaf its own shade) and one at the tip
   conifer     a spray: a stem rising from the bottom centre with side shoots, all covered in needles that point
               forward and out
+  grass       a tuft: Leaves blades rising from along the bottom edge, tapered and curved, leaning out, darker at the
+              base, a few of them dry (straw) -- for ground cover cards (crossed quads standing on the ground)
+  meadow      the same tuft, thinner, with flowering stems among the blades: white, yellow and violet heads
 
 The card's uv runs 0..1 with v up and the twig rooted at (0.5, 0): Tree Generator's cards stand on their branch
 the same way (their bottom edge on the branch, v along it). Layers: <prefix>_C (linear colour) and <prefix>_alpha
@@ -16,7 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
-KINDS = ("broadleaf", "conifer")
+KINDS = ("broadleaf", "conifer", "grass", "meadow")
 
 
 class _Canvas:
@@ -119,6 +122,44 @@ def leaf_card(kind="broadleaf", resolution=512, leaves=9, leaf_color=(1.0, 1.0, 
             leaf_list.append((pet, ang, ln))
         for pet, ang, ln in leaf_list[::-1]:                         # the tip first: lower leaves overlap it
             cv.leaf(pet, ang, ln, ln * (0.5 + 0.12 * rng.random()), tint(), rng)
+    elif kind in ("grass", "meadow"):
+        nb = nl if kind == "grass" else max(4, int(nl * 0.7))
+        dry = np.array([0.30, 0.24, 0.10], np.float32) * float(np.mean(lc) / max(float(np.mean(lc)), 1e-6))
+        blades = []
+        for _ in range(nb):
+            x0 = 0.08 + 0.84 * rng.random()
+            h = (0.45 + 0.53 * rng.random() ** 0.7)
+            lean = (x0 - 0.5) * 0.7 + (rng.random() - 0.5) * 0.35       # out from the middle, some across
+            droop = 0.25 * rng.random() ** 2                             # the tip bends over
+            w0 = 0.006 + 0.006 * rng.random()
+            col = dry * (0.8 + 0.5 * rng.random()) if rng.random() < 0.12 * (1 + float(variation)) else tint()
+            blades.append((h, x0, lean, droop, w0, col))
+        blades.sort(key=lambda b_: -b_[0])                               # tall ones behind, short ones over them
+        for h, x0, lean, droop, w0, col in blades:
+            m_ = 10
+            t = np.linspace(0, 1, m_ + 1)
+            xs = x0 + lean * h * t ** 1.6 + droop * np.sign(lean or 1) * t ** 3 * h
+            ys = 0.0 + h * (t - droop * 0.6 * t ** 3)
+            for i in range(m_):
+                f0, f1 = t[i], t[i + 1]
+                shade = 0.45 + 0.65 * (0.5 * (f0 + f1)) ** 0.8               # dark base, light tip
+                cv.capsule((xs[i], ys[i]), (xs[i + 1], ys[i + 1]), w0 * (1 - 0.92 * f0), w0 * (1 - 0.92 * f1),
+                           np.asarray(col, np.float32) * shade)
+        if kind == "meadow":
+            heads = ((0.95, 0.93, 0.85), (0.95, 0.75, 0.10), (0.55, 0.38, 0.85))
+            nf = max(2, nl // 8)
+            for k in range(nf):
+                x0 = 0.5 + (rng.random() - 0.5) * 0.7
+                h = 0.6 + 0.35 * rng.random()
+                tip = (x0 + (rng.random() - 0.5) * 0.12, h)
+                cv.capsule((x0, 0.0), tip, 0.006, 0.004, tint() * 0.8)
+                hc = np.asarray(heads[int(rng.integers(len(heads)))], np.float32) * (0.85 + 0.2 * rng.random())
+                r = 0.022 + 0.012 * rng.random()
+                for j in range(6):                                        # petals round a centre
+                    a_ = j / 6 * 2 * np.pi + rng.random() * 0.3
+                    q = (tip[0] + np.cos(a_) * r, tip[1] + np.sin(a_) * r * 0.6)
+                    cv.capsule(tip, q, r * 0.55, r * 0.45, hc)
+                cv.capsule(tip, (tip[0] + 1e-4, tip[1]), r * 0.4, r * 0.4, np.array([0.8, 0.6, 0.1], np.float32))
     else:
         st = stem(14, 0.94, (rng.random() - 0.5) * 0.08)
         shoots = [st]

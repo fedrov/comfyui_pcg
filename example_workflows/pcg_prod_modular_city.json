@@ -39095,7 +39095,7 @@
    ],
    "size": [
     520,
-    1223
+    1248
    ],
    "flags": {
     "collapsed": true
@@ -39198,7 +39198,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ]
   },
   {
@@ -39206,7 +39207,7 @@
    "type": "PreviewImage",
    "pos": [
     3080,
-    80574
+    80599
    ],
    "size": [
     520,
@@ -39234,7 +39235,7 @@
    "type": "PCG_Camera",
    "pos": [
     3080,
-    81018
+    81043
    ],
    "size": [
     520,
@@ -39309,11 +39310,11 @@
    "type": "PCG_PreviewImage",
    "pos": [
     3080,
-    81312
+    81337
    ],
    "size": [
     520,
-    1223
+    1248
    ],
    "flags": {
     "collapsed": true
@@ -39416,7 +39417,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ]
   },
   {
@@ -39424,7 +39426,7 @@
    "type": "PreviewImage",
    "pos": [
     3080,
-    82579
+    82629
    ],
    "size": [
     520,
@@ -39452,7 +39454,7 @@
    "type": "PCG_Blast",
    "pos": [
     3080,
-    83023
+    83073
    ],
    "size": [
     520,
@@ -39495,7 +39497,7 @@
    "type": "PCG_Wrangle",
    "pos": [
     3080,
-    83203
+    83253
    ],
    "size": [
     520,
@@ -39555,7 +39557,7 @@
    "type": "PCG_Wrangle",
    "pos": [
     3080,
-    83564
+    83614
    ],
    "size": [
     520,
@@ -39615,7 +39617,7 @@
    "type": "PCG_Blast",
    "pos": [
     3080,
-    83925
+    83975
    ],
    "size": [
     520,
@@ -39658,7 +39660,7 @@
    "type": "PCG_Merge",
    "pos": [
     3080,
-    84105
+    84155
    ],
    "size": [
     520,
@@ -39723,11 +39725,11 @@
    "type": "PCG_PreviewImage",
    "pos": [
     3080,
-    84315
+    84365
    ],
    "size": [
     520,
-    1223
+    1248
    ],
    "flags": {
     "collapsed": true
@@ -39830,7 +39832,8 @@
     30.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "Dusk: the preview"
   },
@@ -39839,7 +39842,7 @@
    "type": "PreviewImage",
    "pos": [
     3080,
-    85582
+    85657
    ],
    "size": [
     520,
@@ -39867,11 +39870,11 @@
    "type": "PCG_PreviewImage",
    "pos": [
     3080,
-    86026
+    86101
    ],
    "size": [
     520,
-    1223
+    1248
    ],
    "flags": {
     "collapsed": true
@@ -39974,7 +39977,8 @@
     30.0,
     "weather",
     "translucency",
-    0.7
+    0.7,
+    "none"
    ],
    "title": "Rain: the preview"
   },
@@ -39983,7 +39987,7 @@
    "type": "PreviewImage",
    "pos": [
     3080,
-    87293
+    87393
    ],
    "size": [
     520,
@@ -40011,11 +40015,11 @@
    "type": "PCG_PreviewImage",
    "pos": [
     3080,
-    87737
+    87837
    ],
    "size": [
     520,
-    1223
+    1248
    ],
    "flags": {
     "collapsed": true
@@ -40118,7 +40122,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "Snow: the preview"
   },
@@ -40127,7 +40132,7 @@
    "type": "PreviewImage",
    "pos": [
     3080,
-    89004
+    89129
    ],
    "size": [
     520,
@@ -40155,7 +40160,7 @@
    "type": "PCG_Add",
    "pos": [
     3080,
-    89448
+    89573
    ],
    "size": [
     520,
@@ -40211,7 +40216,7 @@
    "type": "PCG_Wrangle",
    "pos": [
     3080,
-    90002
+    90127
    ],
    "size": [
     520,
@@ -40271,7 +40276,7 @@
    "type": "PCG_CopyToPoints",
    "pos": [
     3080,
-    90363
+    90488
    ],
    "size": [
     520,
@@ -40328,7 +40333,7 @@
    "type": "PCG_PreviewImage",
    "pos": [
     3080,
-    90782
+    90907
    ],
    "size": [
     520,
@@ -40435,7 +40440,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ]
   },
   {
@@ -40443,7 +40449,7 @@
    "type": "PreviewImage",
    "pos": [
     3080,
-    91334
+    91459
    ],
    "size": [
     520,
@@ -40666,7 +40672,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "City Block: the preview"
   },
@@ -41395,7 +41402,7 @@
    ],
    "size": [
     340,
-    1223
+    1248
    ],
    "flags": {
     "collapsed": true
@@ -41498,7 +41505,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "Traffic animation: the frame"
   },
@@ -41507,7 +41515,7 @@
    "type": "PCG_COPImport",
    "pos": [
     3700,
-    6535
+    6560
    ],
    "size": [
     340,
@@ -41550,7 +41558,7 @@
    "type": "PCG_ForEachFrameEnd",
    "pos": [
     3700,
-    7118
+    7143
    ],
    "size": [
     340,
@@ -41624,7 +41632,7 @@
    "type": "PCG_SequenceExport",
    "pos": [
     3700,
-    7308
+    7333
    ],
    "size": [
     340,
@@ -41679,7 +41687,7 @@
    "type": "SaveAnimatedWEBP",
    "pos": [
     3700,
-    7537
+    7562
    ],
    "size": [
     340,

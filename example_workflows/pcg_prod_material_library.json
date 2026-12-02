@@ -928,7 +928,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_Wall: studio preview"
   },
@@ -1623,7 +1624,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "Ground_Cobble: studio preview"
   },
@@ -2273,7 +2275,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_Door: studio preview"
   },
@@ -2923,7 +2926,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_Roof: studio preview"
   },
@@ -3573,7 +3577,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_Trim: studio preview"
   },
@@ -4223,7 +4228,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_Glass: studio preview"
   },
@@ -4873,7 +4879,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_Metal: studio preview"
   },
@@ -5568,7 +5575,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_Sign: studio preview"
   },
@@ -6263,7 +6271,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_BrickBuff: studio preview"
   },
@@ -6958,7 +6967,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_Stucco: studio preview"
   },
@@ -7653,7 +7663,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "Ground_Asphalt: studio preview"
   },
@@ -8348,7 +8359,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_RoofFlat: studio preview"
   },
@@ -8998,7 +9010,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_FacadeFar: studio preview"
   },
@@ -9648,7 +9661,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "M_FacadeFarBrick: studio preview"
   },

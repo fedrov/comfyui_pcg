@@ -590,7 +590,7 @@ SPECS = {
     # ── Layer to Points / Point Generate: Mode selects one of two parameter sets
     "PCG_COPLayerToPoints": {
         "order": ["mode", "mask_layer", "threshold", "stride", "jitter",
-                  "count", "density_layer", "ignore_minus_one", "rand_seed",
+                  "count", "density_layer", "density_per_area", "ignore_minus_one", "rand_seed",
                   "set_positions", "plane", "world_size", "height_layer", "height_scale",
                   "attribs", "layer_attrib", "index_attrib"],
         "inputs": {
@@ -614,6 +614,9 @@ SPECS = {
             "count": {"label": "Point Count", "hide": "{ mode != scatter }"},
             "density_layer": {"label": "Density Layer", "hide": "{ mode != scatter }",
                               "help": "Empty = uniform"},
+            "density_per_area": {"label": "Density per Area", "hide": "{ mode != scatter }",
+                                 "disable": '{ density_layer == "" }',
+                                 "help": "The density layer is points per square world unit; Point Count unused"},
             "ignore_minus_one": {"label": "Ignore Minus One", "hide": "{ mode != unique_values }"},
             # scatter always reads seed; the other modes with positions do not read it when jitter = 0
             "rand_seed": {"label": "Seed",

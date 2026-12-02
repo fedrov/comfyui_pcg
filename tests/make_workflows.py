@@ -1531,7 +1531,8 @@ LAYERS = (("GrassLush", 3.0), ("GrassDry", 3.0), ("Moss", 2.0), ("ForestFloor", 
 
 
 def _grass(n, soil, g0, g1, dryc, dryp, seed, scales=(11, 17, 27, 41), blade=28.0):
-    out = [f"# {n}: clumps of blades, each turned its own way, over soil",
+    out = [f"# {n}: clumps of blades, each turned its own way, over soil (strong value contrast: lit tips, dark gaps,",
+           "# a few dead straw blades -- what reads as grass from a few metres)",
            f"{n}_acc = set(0.0, 0.0, 0.0) + 0 * x", f"{n}_h = 0 * x", f"{n}_cov = 0 * x"]
     for i, sc in enumerate(scales):
         z = seed + 1.3 * i
@@ -1542,15 +1543,22 @@ def _grass(n, soil, g0, g1, dryc, dryp, seed, scales=(11, 17, 27, 41), blade=28.
                 "ly = 0 - dv.x * sin(a) + dv.y * cos(a)",
                 f"bl = smoothstep(0.48, 0.8, noise(set(lx * {blade}, ly * 2.2, wc.z * 97)))",
                 "b = bl * (1 - smoothstep(0.25, 0.85, wc.x))",
-                "tip = 0.75 + 0.5 * smoothstep(0.0, 0.8, 0 - ly)",
+                "tip = 0.6 + 0.85 * smoothstep(0.0, 0.8, 0 - ly)",
                 f"bc = where(rand(wc.z * 3.1) < {dryp}, set{dryc}, lerp(set{g0}, set{g1}, rand(wc.z * 1.7))) * tip",
                 f"{n}_acc = lerp({n}_acc, bc, b)",
                 f"{n}_h = max({n}_h, 0.04 * b)",
                 f"{n}_cov = max({n}_cov, b)"]
     out += [f"sn = pnoise(set(x * 40, y * 40, {seed + 8.8:.2f}), 40)",
-            f"c = lerp(set{soil} * (0.8 + 0.4 * sn), {n}_acc / max({n}_cov, 1e-3), {n}_cov)",
-            f"c = c * (0.88 + 0.24 * pnoise(set(x * 3, y * 3, {seed + 9.4:.2f}), 3))",
-            f"@lay_{n} = c", f"@layh_{n} = {n}_h + 0.003 * sn", f"@layr_{n} = 0.95 - 0.05 * {n}_cov"]
+            f"# dead straw: thin pale strands lying across the blades",
+            f"st = smoothstep(0.82, 0.95, noise(set(x * 9 + 3 * y, y * 90 - 20 * x, {seed + 4.4:.2f})))"
+            f" * smoothstep(0.45, 0.7, pnoise(set(x * 6, y * 6, {seed + 5.5:.2f}), 6))",
+            f"c = lerp(set{soil} * (0.6 + 0.4 * sn), {n}_acc / max({n}_cov, 1e-3), {n}_cov)",
+            "# the gaps between clumps in shadow",
+            f"c = c * (0.55 + 0.45 * {n}_cov)",
+            f"c = lerp(c, set{dryc} * 1.25, 0.7 * st)",
+            f"hv = pnoise(set(x * 3, y * 3, {seed + 9.4:.2f}), 3)",
+            f"c = c * (0.8 + 0.4 * hv) * set(1 + 0.12 * (hv - 0.5), 1, 1 - 0.2 * (hv - 0.5))",
+            f"@lay_{n} = c", f"@layh_{n} = {n}_h + 0.003 * sn + 0.01 * st", f"@layr_{n} = 0.95 - 0.05 * {n}_cov"]
     return out
 
 
@@ -1923,9 +1931,9 @@ WORLD_TEXTURES = (TERRAIN_TEXTURES
                   # the sea and the rivers and lakes: the sky mirrored over ripples, the sun's glint
                   + "\nwater = sea water"
                   # the impostor cards: the atlas tinted per tree, the four frames round the view direction blended
-                  + "\nbasecolor_tint = imp_* M_Leaf M_Needle\nuv_blend = uv uv2 uv3 uv4\nuv_blend_weights = fw"
+                  + "\nbasecolor_tint = imp_* M_Leaf M_Needle M_GrassCard\nuv_blend = uv uv2 uv3 uv4\nuv_blend_weights = fw"
                   # the trees' leaf cards shade the ground and each other, whole (the impostor cards have blobs)
-                  + "\nalpha_shadow = M_Leaf M_Needle")
+                  + "\nalpha_shadow = M_Leaf M_Needle M_GrassCard M_GrassMeadow")
 # a tree's leaf cards: Leaf Card Texture's colour (tinted by the card's Cd) and cutout
 LEAF_TEXTURES = "basecolor = @{material}_C\nalpha = @{material}_alpha\nbasecolor_tint = M_Leaf M_Needle"
 
@@ -1934,6 +1942,15 @@ LEAF_TEXTURES = "basecolor = @{material}_C\nalpha = @{material}_alpha\nbasecolor
 DETAIL_WINDOW = (-480.0, 1100.0, -800.0, 848.0)
 CAM2 = (-1150.0, 230.0, 250.0, 296.0, 150.0, -1080.0)
 CAM3 = (553.5, 9.8, 406.6, 196.9, 162.3, -51.2)    # on the south-east road, 1.8 m above it, along it toward the main peak
+# the road view's ground cover: the camera's heading on the ground, and the density by distance (relative to the 18
+# clumps of crossed grass cards per m² at the camera): three cards a clump within 12 m, two beyond, falling to 5 per
+# m² at 45 m and 3.6 beyond, gone at 140 m
+_gf = (CAM3[3] - CAM3[0], CAM3[5] - CAM3[2])
+GC_FWD = (_gf[0] / math.hypot(*_gf), _gf[1] / math.hypot(*_gf))
+GC_PEAK = 18                                         # clumps per m² at the camera
+GC_DENS = ("max(where(r < 12, 1.0, pow(12 / max(r, 1e-3), 1.2)), where(r < 45, 0.28, 0.2))"
+           " * (1 - smoothstep(115, 140, r))")
+
 
 
 # what World.json adds to what it reads from the files: the road classes (each its own polylines, width, splat layer,
@@ -3356,10 +3373,19 @@ def world_tiles(quick=False):
     gcr = S("PCG_COPCrop", title="Grass: the 280 m around the road camera", x=gcj - GN // 2, y=gci - GN // 2,
             resolution_x=GN, resolution_y=GN, border="clamp", mode="discard_reframe")
     g.link(sn, "cop", gcr, "cop")
-    gcd = S("PCG_COPWrangle", title="Grass density (tufts / 40 per m²)", code=(
-        f"r = length(set(@u - 0.5, @v - 0.5)) * {GN * gt:.1f}\n"
-        "g = clamp((@Grass + 0.35 * @ForestFloor) * (1 - clamp(@rd, 0, 1)) * (1 - @Water), 0, 1)\n"
-        "@gd = g * max(min(1, pow(12 / max(r, 0.5), 2)), 0.05) * (1 - smoothstep(110, 140, r))\n"
+    gcd = S("PCG_COPWrangle", title="Ground cover density (in the road camera's view)", code=(
+        f"ox = (@u - 0.5) * {GN * gt:.1f}\n"
+        f"oz = (0.5 - @v) * {GN * gt:.1f}\n"
+        "r = length(set(ox, oz, 0 * ox))\n"
+        "# the camera's view (106 degrees across, its 85 and a margin) and a few metres round its feet\n"
+        f"cs = (ox * {GC_FWD[0]:.4f} + oz * {GC_FWD[1]:.4f}) / max(r, 1e-3)\n"
+        "sec = where((cs > 0.6) | (r < 4), 1.0, 0.0)\n"
+        "# grass on the grass weight (a little on the forest floor), none on the roads and the water; pebbles\n"
+        "# and grit on the road verges\n"
+        "g = clamp(1.3 * (@Grass + 0.35 * @ForestFloor) * (1 - clamp(2.5 * @rd, 0, 1)) * (1 - @Water), 0, 1)\n"
+        "pv = 0.25 * smoothstep(0.02, 0.15, @rd) * (1 - smoothstep(0.3, 0.5, @rd)) * where(r < 30, 1.0, 0.0)\n"
+        "# clumps per m² (Layer To Points reads it per area)\n"
+        f"@gd = {GC_PEAK} * max(g, pv) * sec * {GC_DENS}\n"
         "# on the close-range ground: the meshes' 4 m height with the detail relief\n"
         "@Cdh = @C4 + @dh / 2048"))
     g.link(gcr, "cop", gcd, "cop")
@@ -3827,15 +3853,16 @@ def world_tiles(quick=False):
     # the road surfaces as meshes: a ribbon swept along each class's centre lines (kept level across: Keep Square to
     # Up Vector, +Y; the rotation-minimizing frame would tilt it on a road that turns while it climbs) on
     # their bed, raised a little over the ground, and under it a wider one -- the main roads' gravel shoulders, the
-    # streets' raised pavements; uv in world metres over the layer's tile size, as the terrain projects its layers
-    RM = Col(g, 1260, 4000, width=W)
+    # streets' pavements (below the street surface, so only their sides show: raised above it, the pavement ribbon
+    # covered the whole street); uv in world metres over the layer's tile size, as the terrain projects its layers
+    RM = Col(g, 1260, 4100, width=W)
     rmesh = []
     msize = {m_: dict(LAYERS)[l_] for m_, l_ in (("M_Road_Main", "Road"), ("M_Road_Street", "Setts"),
                                                  ("M_Road_Lane", "Track"), ("M_Road_Shoulder", "Gravel"),
                                                  ("M_Pavement", "RockSlab"))}
     for src_, cls_, mat_, w_, dy_, sh_, shm_, shdy_, size_ in (
             (rcm, "Main", "M_Road_Main", 6.5, 0.12, 1.0, "M_Road_Shoulder", 0.04, 4.0),
-            (rcs, "Street", "M_Road_Street", 8.0, 0.10, 1.6, "M_Pavement", 0.22, 3.0),
+            (rcs, "Street", "M_Road_Street", 8.0, 0.10, 1.6, "M_Pavement", 0.06, 3.0),
             (ley, "Lane", "M_Road_Lane", 4.0, 0.08, 0.0, "", 0.0, 4.0)):
         for wid_, mm_, dd_, nm_ in ((w_, mat_, dy_, f"Road_{cls_}"),) + (((w_ + 2 * sh_, shm_, shdy_,
                                                                           f"{shm_[2:]}_{cls_}"),) if sh_ else ()):
@@ -4304,68 +4331,62 @@ def world_tiles(quick=False):
     pex = V("PCG_ExportMesh", title="Props: one glb, a node per asset", filename="pcg/world/assets/SM_Props",
             format="glb", split_attribute="name")
     g.link(merge_n(V, "Props", pnm_), "geo", pex, "geo")
-    # a grass tuft: six blades bending out, 0.3-0.55 m, each a narrowing quad and a tip (two segments, so a blade
-    # curves); dark at the base, yellow-green and light at the tips, and the ground's up as their normal, so from
-    # either side a blade shades like the ground it grows from; thin, so the sun shines through them
-    import math as _m
-    import random as _rnd
-    trng = _rnd.Random(21)
-    tpts, tpat = [], []
-    for b_ in range(6):
-        a_ = (b_ + 0.35 * trng.random()) * 2 * _m.pi / 6
-        dx, dz = _m.cos(a_), _m.sin(a_)
-        sx_, sz_ = -dz, dx                                   # across the blade
-        h_ = 0.3 + 0.25 * trng.random()
-        lean = (0.12 + 0.2 * trng.random()) * h_ / 0.45
-        r0, w0, w1 = 0.025 * trng.random(), 0.016, 0.011
-        c0 = (r0 * dx, 0.0, r0 * dz)
-        c1 = (c0[0] + 0.3 * lean * dx, 0.55 * h_, c0[2] + 0.3 * lean * dz)
-        c2 = (c0[0] + lean * dx, h_, c0[2] + lean * dz)
-        o_ = len(tpts)
-        tpts += [(c0[0] - w0 * sx_, 0.0, c0[2] - w0 * sz_), (c0[0] + w0 * sx_, 0.0, c0[2] + w0 * sz_),
-                 (c1[0] + w1 * sx_, c1[1], c1[2] + w1 * sz_), (c1[0] - w1 * sx_, c1[1], c1[2] - w1 * sz_), c2]
-        tpat += [f"{o_} {o_ + 1} {o_ + 2} {o_ + 3}", f"{o_ + 3} {o_ + 2} {o_ + 4}"]
-    tuft = G("PCG_Add", title="Grass tuft: six curved blades", points="\n".join(
-        " ".join(f"{v_:.3f}" for v_ in p_) for p_ in tpts), use_pattern=True, pattern="\n".join(tpat))
-    tufc = G("PCG_Wrangle", title="Tuft: dark at the base, yellow-green tips; the ground's normal; mostly dry in "
-             "the rain", code=(
-        "f = smoothstep(0, 0.5, @P.y)\n"
-        "@Cd = lerp(set(0.62, 0.64, 0.6), set(1.25, 1.22, 0.95), f)\n"
-        "@N = set(0, 1, 0) + 0 * @P\n"
-        "# the renderer's weather_attrib: blades with the ground's normal would otherwise take its puddles\n"
-        "@weather = 0.2 + 0 * @P.y"))
-    g.link(tuft, "geo", tufc, "geo")
-    # thin: the sun shines through (the previews' translucency_attrib), one value per blade face
-    tuft_t = G("PCG_Wrangle", title="Tuft: translucent", run_over="prim", code="@translucency = 0.45 + 0 * @primnum")
-    g.link(tufc, "geo", tuft_t, "geo")
-    gsc = G("PCG_COPLayerToPoints", title="Grass: one tuft per sample", mode="scatter", count=392000,
-            density_layer="gd", height_layer="Cdh", height_scale=2048.0, attribs="terrain_albedo", plane="xz",
-            world_size=GN * gt, rand_seed=9)
+    # the ground cover round the road camera (an engine draws grass itself, from the grass weight): tufts of grass
+    # as crossed cards (a few dozen blades drawn on each, Leaf Card Texture's grass kind, coloured per clump), tall
+    # and dry grass, wildflowers in patches (the meadow card), clover, pebbles on the road verges and twigs on the
+    # forest floor (Ground Cover Library, Style cards); three cards a clump within 12 m, two beyond. One point per
+    # sample of the density above (per m²: Layer To Points' Density per Area), in the camera's view only
+    gcl0 = G("PCG_GroundCoverLibrary", title="Ground cover: the library (full detail)", variants=4, lod=0,
+             style="cards")
+    gcl1 = G("PCG_GroundCoverLibrary", title="Ground cover: the library (thinned, the middle distance)", variants=4,
+             lod=1, style="cards")
+    gclib = G("PCG_Merge", title="Ground cover: both libraries")
+    g.link(gcl0, "geo", gclib, "geo1")
+    g.link(gcl1, "geo", gclib, "geo2")
+    gsc = G("PCG_COPLayerToPoints", title="Ground cover: one plant per sample", mode="scatter", count=0,
+            density_layer="gd", density_per_area=True, height_layer="Cdh", height_scale=2048.0,
+            attribs="terrain_albedo Grass ForestFloor rd", plane="xz", world_size=GN * gt, rand_seed=9)
     g.link(gcd, "cop", gsc, "cop")
-    gmv = G("PCG_Transform", title="Grass: the window back in place", tx=-2050.0 + (gcj - GN // 2 + GN / 2) * gt,
+    gmv = G("PCG_Transform", title="Ground cover: the window back in place", tx=-2050.0 + (gcj - GN // 2 + GN / 2) * gt,
             tz=2050.0 - (gci - GN // 2 + GN / 2) * gt)
     g.link(gsc, "geo", gmv, "geo")
-    gpw = G("PCG_Wrangle", title="Grass: turn, size, the ground's colour", code=(
+    gpw = G("PCG_Wrangle", title="Ground cover: kinds, turn, size, the meadow's colour", code=(
+        f"r = length(set(@P.x - {CAM3[0]}, 0 * @P.x, @P.z - {CAM3[2]}))\n"
+        "meadow = noise(set(@P.x / 7, @P.z / 7, 1.3))\n"
+        "flw = noise(set(@P.x / 5, @P.z / 5, 7.1))\n"
+        "flt = noise(set(@P.x / 19, @P.z / 19, 3.3))\n"
+        "u = rand(@ptnum + 0.37)\n"
+        "rd = np.asarray(@rd).reshape(-1)\n"
+        "ff = np.asarray(@ForestFloor).reshape(-1)\n"
+        "# the ground's colour (linear albedo -> display); dry where it is yellow\n"
+        "gc = pow(clamp(@terrain_albedo, 0, 1), 1 / 2.2)\n"
+        "dry = clamp((gc.x - 0.8 * gc.y) * 6 + 0.35 * (meadow - 0.5), 0, 1)\n"
+        'k = where(rand(@ptnum + 1.1) < 0.8 * dry, "grass_dry", where(meadow > 0.6, "grass_tall", "grass"))\n'
+        'k = where((u < 0.1) & (meadow < 0.35), "clover", k)\n'
+        'fk = where(flt < 0.4, "flower_white", where(flt < 0.75, "flower_yellow", "flower_violet"))\n'
+        "k = where((u > 0.9) & (flw > 0.5), fk, k)\n"
+        "# pebbles on the verges where the road mask fades (within 30 m); twigs on the forest floor (within 15 m)\n"
+        'k = where((rd > 0.02) & (r < 30) & (rand(@ptnum + 2.3) < 0.6), "pebble", k)\n'
+        'k = where((ff > 0.4) & (r < 15) & (rand(@ptnum + 4.7) < 0.06), "twig", k)\n'
+        "v = floor(rand(@ptnum + 5.9) * 3.999).astype(int).astype(str)\n"
+        'lod = where(np.char.startswith(k, "grass") & (r > 12), "_l1", "")\n'
+        "s@kind = np.char.add(np.char.add(k, v), lod)\n"
         "a = rand(@ptnum + 0.7) * 2 * PI\n"
         "@N = set(sin(a), 0 * a, cos(a))\n"
-        "@up = set(0, 1, 0)\n"
-        "@pscale = 0.6 + 0.7 * rand(@ptnum + 3.1)\n"
-        "# the albedo is linear; Cd is a display colour: grass greens, fresh to dry, with a third of the ground's\n"
-        "# colour under it (so dry and shaded patches carry through)\n"
-        "gc = pow(clamp(@terrain_albedo, 0, 1), 1 / 2.2)\n"
-        "k = rand(@ptnum + 7.9)\n"
-        "gr = lerp(set(0.33, 0.46, 0.15), set(0.56, 0.54, 0.25), k * k)\n"
-        "@Cd = lerp(gr, gc, 0.35) * (0.85 + 0.3 * rand(@ptnum + 5.3))\n"
-        "# far out the tufts turn to the ground's colour and sink into it (shorter), so where they thin out to\n"
-        "# under a pixel the terrain texture takes over without a seam or a shimmer\n"
-        f"r = length(set(@P.x - {CAM3[0]}, 0 * @P.x, @P.z - {CAM3[2]}))\n"
-        "fd = smoothstep(35, 125, r)\n"
-        "@Cd = lerp(@Cd, gc * (0.9 + 0.2 * rand(@ptnum + 5.3)), 0.75 * fd)\n"
-        "@pscale = @pscale * (1 - 0.5 * smoothstep(50, 140, r))\n"
-        "@P.y -= 0.04"))
+        "@up = set(0, 1, 0) + 0 * @N\n"
+        "@pscale = (0.75 + 0.5 * rand(@ptnum + 3.1)) * (1 - 0.3 * smoothstep(60, 140, r))\n"
+        "# grass: fresh to dry, with a third of the ground's colour under it; flowers their own; stones the ground's\n"
+        "gr = lerp(set(0.30, 0.46, 0.13), set(0.62, 0.56, 0.30), dry)\n"
+        "c = (0.65 * gr + 0.35 * gc) * (0.85 + 0.3 * rand(@ptnum + 5.3))\n"
+        'stone = np.char.startswith(k, "pebble") | (k == "twig")\n'
+        "c = where(stone, clamp(gc * 1.3 + 0.08, 0, 1) * (0.7 + 0.4 * rand(@ptnum + 6.1)), c)\n"
+        'c = where(np.char.startswith(k, "flower"), set(1, 1, 1) + 0 * c, c)\n'
+        "@Cd = c\n"
+        "@P.y -= 0.03"))
     g.link(gmv, "geo", gpw, "geo")
-    grass = G("PCG_CopyToPoints", title="Grass tufts", target_point_attributes="Cd", multiply_attributes="Cd")
-    g.link(tuft_t, "geo", grass, "source")
+    grass = G("PCG_CopyToPoints", title="Ground cover", piece_attribute="kind", target_point_attributes="Cd",
+              multiply_attributes="Cd")
+    g.link(gclib, "geo", grass, "source")
     g.link(gpw, "geo", grass, "points")
     kt = G("PCG_Wrangle", title="Trees → pine / broad", code='s@kind = where(np.char.startswith(@name.astype(str), "Tree_Pine"), "pine", "broad")')
     g.link(tw, "geo", kt, "geo")
@@ -4594,6 +4615,20 @@ def world_tiles(quick=False):
     g.link(pdset, "cop", lfm, "a")
     g.link(leafcop, "cop", lfm, "b")
     pdset = lfm
+    # the cards' textures: a grass tuft drawn in white (each clump's colour tints it) and a meadow tuft with flowers
+    gct_ = H("PCG_LeafCardTexture", title="Ground cover: the grass card (M_GrassCard, white: tinted per clump)",
+             kind="grass", resolution=512, leaves=50, leaf_color="1 1 1", rand_seed=3, prefix="M_GrassCard")
+    gmt_ = H("PCG_LeafCardTexture", title="Ground cover: the meadow card (M_GrassMeadow, with flowers)", kind="meadow",
+             resolution=512, leaves=40, leaf_color="0.09 0.16 0.035", rand_seed=4, prefix="M_GrassMeadow")
+    gcards = H("PCG_COPLayerMerge", title="Ground cover: both cards", layers="M_GrassMeadow_C M_GrassMeadow_alpha",
+               overwrite=True)
+    g.link(gct_, "cop", gcards, "a")
+    g.link(gmt_, "cop", gcards, "b")
+    gcm = H("PCG_COPLayerMerge", title="Layer library + the ground cover cards",
+            layers="M_GrassCard_C M_GrassCard_alpha M_GrassMeadow_C M_GrassMeadow_alpha", overwrite=True)
+    g.link(pdset, "cop", gcm, "a")
+    g.link(gcards, "cop", gcm, "b")
+    pdset = gcm
 
     # the city blocks' kit for the previews: each piece's LOD1 (the stripped piece), keyed by its glb name
     ck1 = H("PCG_Wrangle", title="City kit: LOD1 of each piece (for the previews)", run_over="prim", code=(
@@ -4603,6 +4638,14 @@ def world_tiles(quick=False):
     g.link(city_["kit"], "geo", ck1, "geo")
     ck2 = H("PCG_Blast", title="City kit: LOD1 only", cls="prim", group="@k1 == 0")
     g.link(ck1, "geo", ck2, "geo")
+    # ... and LOD0 (the full piece: frames, mullions, rails, sills) for the blocks close to a camera
+    ck0a = H("PCG_Wrangle", title="City kit: LOD0 of each piece (for the previews, close up)", run_over="prim", code=(
+        "nm = np.asarray(@name).reshape(-1).astype(str)\n"
+        "i@k0 = np.char.endswith(nm, \"_LOD0\").astype(int)\n"
+        "s@name = @asset"))
+    g.link(city_["kit"], "geo", ck0a, "geo")
+    ck0 = H("PCG_Blast", title="City kit: LOD0 only", cls="prim", group="@k0 == 0")
+    g.link(ck0a, "geo", ck0, "geo")
 
     def far_view(cam_, near_r, tag, mute=False):
         """The trees and the towns as seen from cam_ (x, y, z): proxies within near_r, cards beyond (mute: its nodes
@@ -4662,14 +4705,24 @@ def world_tiles(quick=False):
         # the city blocks within 400 m (the towns' first switch): the kit itself (LOD1) on their pieces, the
         # wall slot swapped per facade variant; beyond it their massing (levels 1 and 2)
         kp_ = HH("PCG_Wrangle", title=f"{tag}: city pieces near the camera", code=(
-            f"i@far = where(length(set(@P.x - {cx:.1f}, 0 * @P.x, @P.z - {cz:.1f})) >= 400.0, 1, 0)"))
+            f"d = length(set(@P.x - {cx:.1f}, 0 * @P.x, @P.z - {cz:.1f}))\n"
+            "i@far = where(d >= 400.0, 1, 0)\n"
+            "# within 150 m the full piece (LOD0), as an engine's LOD switch would show it\n"
+            "i@close = where(d < 150.0, 1, 0)"))
         g.link(city_["inst"], "geo", kp_, "geo")
-        kb_ = HH("PCG_Blast", title=f"{tag}: city pieces within 400 m", cls="point", group="@far == 1")
+        kb_ = HH("PCG_Blast", title=f"{tag}: city pieces 150-400 m", cls="point", group="(@far == 1) | (@close == 1)")
         g.link(kp_, "geo", kb_, "geo")
-        kc_ = HH("PCG_CopyToPoints", title=f"{tag}: city blocks: the kit (LOD1)", piece_attribute="name",
-                 target_prim_attributes="facade")
-        g.link(ck2, "geo", kc_, "source")
-        g.link(kb_, "geo", kc_, "points")
+        kc1_ = HH("PCG_CopyToPoints", title=f"{tag}: city blocks: the kit (LOD1)", piece_attribute="name",
+                  target_prim_attributes="facade")
+        g.link(ck2, "geo", kc1_, "source")
+        g.link(kb_, "geo", kc1_, "points")
+        kn_ = HH("PCG_Blast", title=f"{tag}: city pieces within 150 m", cls="point", group="@close == 0")
+        g.link(kp_, "geo", kn_, "geo")
+        kc0_ = HH("PCG_CopyToPoints", title=f"{tag}: city blocks: the kit (LOD0)", piece_attribute="name",
+                  target_prim_attributes="facade")
+        g.link(ck0, "geo", kc0_, "source")
+        g.link(kn_, "geo", kc0_, "points")
+        kc_ = merge_n(HH, f"{tag}: city blocks: the kit, both levels", [kc1_, kc0_])
         kf_ = HH("PCG_Wrangle", title=f"{tag}: city blocks: facade materials, only what the towns carry", run_over="prim",
                  code=("w = @material == \"M_Wall\"\n"
                        f"s@material = where(w & (@facade == 1), \"{CITY_FACADE_MAT[1]}\", where(w & (@facade == 2),"
@@ -4685,7 +4738,14 @@ def world_tiles(quick=False):
             'gl = @material.astype(str) == "M_Glass"\n'
             "r = rand(@primnum * 1.37 + 0.5)\n"
             "on = where(gl.reshape(r.shape) & (r < 0.6), 1.0, 0.0) * (0.5 + rand(@primnum * 2.71))\n"
-            "@emit = set(1.7, 1.15, 0.6) * on"))
+            "@emit = set(1.7, 1.15, 0.6) * on\n"
+            # curtains and blinds behind two windows in five: a matte cloth colour (no glass texture of their own,
+            # so the preview shades Cd) instead of the dark glass -- a facade of only black panes reads as holes
+            "cur = gl.reshape(r.shape) & (rand(@primnum * 5.13 + 0.2) < 0.4)\n"
+            "t = rand(@primnum * 3.31 + 0.7)\n"
+            "cc = lerp(set(0.50, 0.44, 0.34), set(0.36, 0.40, 0.46), t) * (0.75 + 0.5 * rand(@primnum * 7.7))\n"
+            "@Cd = where(cur, cc, @Cd)\n"
+            's@material = where(cur, "M_Curtain", @material)'))
         g.link(bb_, "geo", be_, "geo")
         bb_ = be_
         # for the preview the buildings carry P, Cd, uv and N on their points and only the material on their faces:
@@ -4747,7 +4807,7 @@ def world_tiles(quick=False):
     g.link(msh, "geo", cam3, "ground")
     pr3 = G("PCG_PreviewImage", title="Road: the preview", width=RW, height=RH, elevation=10.0, azimuth=0.0, shading="color",
             look="outdoor", textures=WORLD_TEXTURES, sun_elevation=18.0, sun_azimuth=55.0, haze=1.0,
-            ground_plane=False, clouds=0.45, cloud_seed=3, emit_attrib="", **RQ)
+            ground_plane=False, clouds=0.45, cloud_seed=3, emit_attrib="", exposure=1.3, grade="natural", **RQ)
     mg3 = G("PCG_Merge", title="+ grass around the road camera")
     g.link(far_view(CAM3, 350.0, "Road"), "geo", mg3, "geo1")
     g.link(grass, "geo", mg3, "geo2")

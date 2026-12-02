@@ -2373,7 +2373,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "LOD0 + baked textures (studio)"
   },
@@ -2664,7 +2665,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "High-poly (with bake colour)"
   },
@@ -2969,7 +2971,8 @@
     40.0,
     "weather",
     "translucency",
-    0.0
+    0.0,
+    "none"
    ],
    "title": "LOD0 / 1 / 2 with the baked textures"
   },

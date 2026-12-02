@@ -3134,7 +3134,7 @@ export const NODE_GLYPH = {
   QuadRemesh: "remesh_grid", WalkOnSurface: "tangent_field", PBDSolver: "ballistic",
   SplatsImport: "gi_splats", SplatsExport: "gi_splats", SplatsEdit: "gi_splats", SplatsRender: "gi_splats",
   COPOceanFoam: "sv_ocean", COPPond: "sv_ripple", COPPaint: "fx_feather", COPImportMask: "cop_in",
-  ImpostorTextures: "impostor", COPWFC: "wfc", TreeGenerator: "lsystem", LeafCardTexture: "lsystem",
+  ImpostorTextures: "impostor", COPWFC: "wfc", TreeGenerator: "lsystem", LeafCardTexture: "lsystem", GroundCoverLibrary: "scatter",
   COPTuringPatterns: "fx_turingpat", COPHeatDistortByLayer: "fx_heatlayer",
   COPChromaticAberration: "fx_chroma_ab", COPHeatDistort: "fx_heat",
   COPSwirl: "fx_swirl", COPLensDistort: "fx_lens",

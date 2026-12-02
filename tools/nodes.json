@@ -323,6 +323,7 @@
 "PCG_GeoSpreadsheet": "PCG/output",
 "PCG_GeoToJSON": "PCG/convert",
 "PCG_Grid": "PCG/generate",
+"PCG_GroundCoverLibrary": "PCG/generate",
 "PCG_GroupCombine": "PCG/group",
 "PCG_GroupCreate": "PCG/group",
 "PCG_GroupDelete": "PCG/group",

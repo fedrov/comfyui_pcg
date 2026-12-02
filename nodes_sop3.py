@@ -545,7 +545,7 @@ class PCG_LeafCardTexture:
         return {"required": {
             "kind": (list(_leaf.KINDS),),
             "resolution": _i(512, 16, 4096),
-            "leaves": _i(9, 1, 40),
+            "leaves": _i(9, 1, 200),
             "leaf_color": _s("0.055 0.13 0.015"),
             "stem_color": _s("0.07 0.04 0.02"),
             "variation": _f(0.25, 0.0, 1.0, 0.01),
@@ -708,6 +708,39 @@ class PCG_CityBlock:
                 "expand": graph.finalize()}
 
 
+@_node("generate", ((GEO, "geo"), ("STRING", "report")))
+class PCG_GroundCoverLibrary:
+    """
+    The small things of a close view: grass clumps of a few dozen curved blades, tall grass and dry grass with seed
+    heads, clover, white / yellow / violet wildflowers, pebbles and twigs, each kind in Variants versions at the
+    origin, tagged with the prim attribute kind ('grass0', 'flower_white2', 'pebble1' ...; with LOD 1 only the grasses,
+    thinned for the middle distance and named '..._l1'). Scatter points that carry the kind they want and Copy
+    to Points with Piece Attribute kind lay a meadow. Blades carry the ground's up as N, translucency 0.45 and a
+    base-to-tip Cd ramp (multiplied with the instance's colour). Style cards: the grasses and flowers are crossed
+    cards (three quads, two at LOD 1) with uv and the material M_GrassCard / M_GrassMeadow, for Leaf Card Texture's
+    grass / meadow kinds (Prefix = those names): dozens of blades per two triangles.
+    """
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "variants": _i(4, 1, 16),
+            "grass_height": _f(1.0, 0.1, 5.0, 0.05),
+            "blade_width": _f(1.0, 0.1, 5.0, 0.05),
+            "lod": _i(0, 0, 1),
+            "rand_seed": _i(0, 0, 1 << 30),
+        }, "optional": {
+            # appended: the grasses and flowers as crossed cards (material M_GrassCard / M_GrassMeadow, uv) for Leaf
+            # Card Texture's grass / meadow textures; blades = the geometry, as before
+            "style": (["blades", "cards"],),
+        }}
+
+    def run(self, variants, grass_height, blade_width, lod, rand_seed, style="blades"):
+        from .geo import groundcover as _gc
+        g = _gc.library(variants, rand_seed, grass_height, blade_width, lod, style)
+        return (g, _rep({"prims": g.nprims, "points": g.npoints, "kinds": len(_gc.KINDS) * int(variants), "lod": lod,
+                         "style": style}))
+
+
 _NAMES = {
     "PCG_DistanceFromGeometry": "Distance from Geometry (PCG)",
     "PCG_DistanceAlongGeometry": "Distance along Geometry (PCG)",
@@ -726,6 +759,7 @@ _NAMES = {
     "PCG_TreeGenerator": "Tree Generator (PCG)",
     "PCG_LeafCardTexture": "Leaf Card Texture (PCG)",
     "PCG_CityBlock": "City Block (PCG)",
+    "PCG_GroundCoverLibrary": "Ground Cover Library (PCG)",
 }
 
 NODE_CLASS_MAPPINGS = {k: globals()[k] for k in _NAMES}

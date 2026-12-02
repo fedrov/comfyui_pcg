@@ -94,6 +94,7 @@ _LAYER_SLOT = re.compile(r"layer(\d+(_normal|_rough|_height|_size)?|_weights|_bl
 _DETAIL_BLOCK = 1 << 20          # pixels per block of detail mapping
 _UV_SEAM = 0.05                  # a uv jump between neighbouring pixels larger than this is a seam, not a footprint
 _ANISO = 8.0                     # anisotropic texture filtering: the most texels one pixel's footprint is stretched over
+                                 # (_ANISO / 2 taps along the long axis, each stretched 2:1)
 
 
 def parse_textures(text):
@@ -251,12 +252,43 @@ def _sample_mip_t(chain, uv, footprint):
     return out
 
 
+def _sample_aniso(chain, uv, fp):
+    """sample_mip with fp (n, 3): the footprint across (texels) and the long axis (a vector, texels). Taps spread
+    along the long axis (anisotropic filtering): _ANISO / 2 of them at most, each stretched at most 2:1 (_ANISO 1:
+    one tap from the long axis's mip, isotropic)."""
+    fp = np.asarray(fp, np.float32)
+    lo, ax = fp[:, 0], fp[:, 1:3]
+    hi = np.abs(ax).max(-1)
+    nmax = max(1, int(round(float(_ANISO) / 2)))
+    st = float(_ANISO) / nmax                              # how far one tap may be stretched
+    n = np.where(lo > 0, np.clip(np.ceil(hi / np.maximum(st * lo, 1e-9) - 1e-4), 1, nmax), 1).astype(np.int64)
+    f = np.where(lo > 0, np.maximum(lo, hi / (st * n)), np.maximum(hi, 0.0))
+    axu = ax / np.float32(max(chain[0].shape[:2]))
+    uv = np.asarray(uv)
+    out = np.empty((len(uv), chain[0].shape[2]), np.float32)
+    for k in np.unique(n).tolist():
+        s = n == k
+        if k == 1:
+            out[s] = sample_mip(chain, uv[s], f[s])
+            continue
+        us, as_, fs = uv[s], axu[s], f[s]
+        acc = None
+        for t in range(k):
+            v = sample_mip(chain, us + as_ * np.float32((t + 0.5) / k - 0.5), fs)
+            acc = v if acc is None else acc + v
+        out[s] = acc / np.float32(k)
+    return out
+
+
 def sample_mip(chain, uv, footprint):
     """
     Bilinear from the mip level whose texel matches the pixel's footprint (in level-0 texels), blended linearly with
     the next level (trilinear). Without it a 1 m brick texture seen from afar sparkles into noise. On the texture
-    device (set_texture_device: a render on CUDA) for more than a few thousand lookups.
+    device (set_texture_device: a render on CUDA) for more than a few thousand lookups. footprint (n, 3): the
+    footprint across and the long axis as a vector (texels): anisotropic, taps along that axis (_sample_aniso).
     """
+    if np.ndim(footprint) == 2:
+        return _sample_aniso(chain, uv, footprint)
     if _TDEV is not None and len(uv) > 4096:
         return _sample_mip_t(chain, uv, np.asarray(footprint))
     out = np.zeros((len(uv), chain[0].shape[2]), np.float32)
@@ -971,22 +1003,29 @@ def _apply_textures(geo, rast, alb, N, m, tex, root, mattr, uvattr, report, cop=
     # uv change per pixel (screen-space derivative, within the same face only) -> footprint for mip selection
     uvi = np.zeros(hit.shape + (2,), np.float32)
     uvi[idx] = uv
-    # per screen axis; the footprint is the shorter one, but at least 1 / _ANISO of the longer (anisotropic
-    # filtering, as GPUs do): a surface seen at a grazing angle -- or a cliff under a top-down terrain uv, where one
+    # per screen axis; the footprint is the shorter one, the longer covered by taps along it (anisotropic filtering,
+    # as GPUs do, up to _ANISO times the shorter): a surface seen at a grazing angle -- or a cliff under a top-down terrain uv, where one
     # texel spans metres down the slope -- takes the mip of its long axis otherwise and goes blurry
     # (across a face edge too when the uv is continuous there: on a dense mesh -- a terrain of millions of
     # triangles, a pixel or two each in the distance -- nearly every neighbour is another face, and "same face only"
     # left the footprint 0 and the far texture unfiltered; only a jump, a uv seam, is left out)
-    dax = []
+    # du: (n, 3) = the footprint across (the shorter axis) and the long axis as a uv vector; sample_mip takes taps
+    # along the long axis (a single tap from the short axis's mip aliased into moire on a paved road at a grazing
+    # angle: the long axis skipped texels)
+    dax, dvec = [], []
     for ax in (0, 1):
-        d = np.abs(np.diff(uvi, axis=ax)).max(-1)
-        d = np.where((np.diff(hit, axis=ax) == 0) | ((d < _UV_SEAM) & (np.diff(hit >= 0, axis=ax) == 0)), d, 0.0)
+        dv = np.diff(uvi, axis=ax)
+        d = np.abs(dv).max(-1)
+        ok = (np.diff(hit, axis=ax) == 0) | ((d < _UV_SEAM) & (np.diff(hit >= 0, axis=ax) == 0))
         pad = [(0, 1) if a_ == ax else (0, 0) for a_ in range(2)]
-        dax.append(np.pad(d, pad, mode="edge")[idx])
+        dax.append(np.pad(np.where(ok, d, 0.0), pad, mode="edge")[idx])
+        dvec.append(np.pad(np.where(ok[..., None], dv, 0.0), pad + [(0, 0)], mode="edge")[idx])
+        del dv, d, ok
     del uvi
-    lo_, hi_ = np.minimum(dax[0], dax[1]), np.maximum(dax[0], dax[1])
-    du = np.where(lo_ > 0, np.maximum(lo_, hi_ / _ANISO), hi_)
-    del dax, lo_, hi_
+    lo_ = np.minimum(dax[0], dax[1])
+    major = np.where((dax[0] >= dax[1])[:, None], dvec[0], dvec[1])
+    du = np.concatenate([lo_[:, None], major], 1).astype(np.float32)
+    del dax, dvec, lo_, major
     # shading rate: one read per block a single material covers (see the docstring)
     rate = int(rate or 1)
     sc_ = None
@@ -1014,7 +1053,7 @@ def _apply_textures(geo, rast, alb, N, m, tex, root, mattr, uvattr, report, cop=
         copy_ = ((idx[0][oth], idx[1][oth]), (idx[0][oth] - idx[0][oth] % rate, idx[1][oth] - idx[1][oth] % rate))
         sc_ = np.where(rep_[keep_], float(rate), 1.0).astype(np.float32)
         idx = (idx[0][keep_], idx[1][keep_])
-        pm, uv, du = pm[keep_], uv[keep_], du[keep_] * sc_
+        pm, uv, du = pm[keep_], uv[keep_], du[keep_] * sc_[:, None]
         del bid, g_, rep_, keep_, oth
     tv = str(tex.get("basecolor_tint", "")).strip()
     try:

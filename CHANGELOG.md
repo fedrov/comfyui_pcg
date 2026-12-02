@@ -5,7 +5,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Ground Cover Library, Style** (appended, `blades` = as before): `cards` makes the grasses and flowers crossed
+  alpha cards (three quads, two at LOD 1; material `M_GrassCard` / `M_GrassMeadow`, uv). **Leaf Card Texture**:
+  two more kinds, `grass` (a tuft of blades from the bottom edge, darker at the base, some dry) and `meadow` (with
+  white, yellow and violet flowers). World tiles' road view uses them: 18 clumps per m² at the camera, falling to
+  3.6, a dense meadow where the modelled blades were sparse strands over the ground; the flowers no longer read as
+  floating dashes (horizontal petals seen edge on).
+- **COP Layer to Points, Density per Area** (appended, off = as before): Scatter by Density reads the density
+  layer as points per square world unit and scatters as many as it asks for, instead of Count points with the
+  density only relative (Count then had to be worked out from the image's area, and was a silent cap). The ground
+  cover's density layer is per m² now.
+- **Geometry Preview (Outdoor), Grade** (appended, `none` = as before): `natural` turns saturated green-dominant
+  colours a little toward yellow and less saturated before the tone curve (sunlit grass reads olive, not neon), then
+  lifts the darks (black stays black), warms the highlights, cools the shadows and adds a touch of contrast. The
+  world tiles' road view uses it (at exposure 1.3).
+
 ### Changed
+- **Geometry Preview, anisotropic texture filtering**: a surface seen at a grazing angle is now sampled with taps
+  along the footprint's long axis (up to four, each stretched at most 2:1) instead of one tap from the short axis's
+  mip, which skipped texels along the long one and folded fine patterns into moire (the paved road at the world
+  tiles' road camera showed concentric bands).
+- **World tiles, the towns' windows**: two windows in five have curtains or blinds behind them in the previews (a
+  matte cloth colour, `M_Curtain`, instead of the dark glass): a facade of only black panes read as holes.
+- **World tiles, close range** (the road view): the pavement ribbons of the town streets lay 12 cm above the street
+  surface and covered it entirely (the road at the camera showed the pavement's slab texture, stretched and soft);
+  they now lie under the street, only their sides showing. The grass is now ground cover: clumps of 20-30 curved
+  blades (Ground Cover Library), tall and dry grass, clover, wildflowers in patches, pebbles on the road verges and
+  twigs on the forest floor, 35 plants per m² at the camera in its view only, full detail within 12 m and thinned
+  clumps beyond; the grass layers of the layer library have more contrast (lit tips, shadowed gaps, dead straw);
+  the city blocks within 150 m of a camera use the kit's LOD0 (frames, mullions, rails).
 - **Modular city, round four**: corner shops in the crossing's round bays (new kit piece `Corner_BayShop`), window
   boxes on a fifth of the upper street windows (`Prop_FlowerBox`, not on the modern facades); per-instance colours
   (frames and railings per building, each awning, sign and window box its own); cars driving on the carriageways and
@@ -120,6 +149,8 @@ All notable changes to this project are documented here. The format follows
   18 minutes on two CPU cores, its 4096² surface Wrangle from 170 to 62 seconds.
 
 ### Added
+- **Ground Cover Library (PCG)**: grass clumps, tall and dry grass, clover, three wildflowers, pebbles and twigs in
+  variants, tagged by kind for Copy to Points; LOD 1 thins the grasses for the middle distance.
 - **Houdini 22 gaps, eleven nodes** (`nodes_h22.py`, tests in `test_h22.py` / `test_paint.mjs`):
   - **Quad Remesh**: isotropic remesh, triangles paired into quads (most rectangular first), All Quads splits
     every face into quads relaxed on the original surface; hard edges and borders kept.

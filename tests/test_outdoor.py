@@ -635,5 +635,26 @@ else:
     os.environ["PCG_THREADS"] = _env
 check("texture lookups on 3 threads = on 1, bit for bit", np.array_equal(s1, s3))
 
+# grade: none = the old develop bit for bit; natural turns a saturated green toward yellow and less saturated, keeps a
+# grey neutral (within the split tone's few percent), black black, lifts a dark grey
+_fr = np.zeros((8, 8, 3), np.float32)
+_fr[0:2] = [0.05, 0.4, 0.04]                     # saturated green
+_fr[2:4] = 0.18                                  # mid grey
+_fr[4:6] = 0.0                                   # black
+_fr[6:8] = 0.01                                  # dark grey
+_lin0 = O.K.agx(O.K.vignette(O.K.bloom(_fr * np.float32(0.8))))
+gn_ = O._develop(_fr.copy(), 1.0, 1)
+gN_ = O._develop(_fr.copy(), 1.0, 1, "natural")
+check("grade none = the tone curve as before (bit for bit)", np.array_equal(gn_, O.S._finish(_lin0, 1)))
+gr0, gr1 = gn_[-1, 4], gN_[-1, 4]                # _finish flips: row 0 of the frame is the last row
+rg0, rg1 = gr0[0] / gr0[1], gr1[0] / gr1[1]
+sat = lambda c: (c.max() - c.min()) / max(c.max(), 1e-6)
+check("  natural: a saturated green turns toward yellow (r/g up) and less saturated", rg1 > rg0 + 0.08
+      and sat(gr1) < sat(gr0), (round(float(rg0), 3), round(float(rg1), 3), round(float(sat(gr0)), 3), round(float(sat(gr1)), 3)))
+gy1 = gN_[-3, 4]
+check("  natural: grey stays nearly neutral (channels within 4%), black stays black, a dark grey is lifted",
+      sat(gy1) < 0.04 and gN_[-5, 4].max() < 0.01 and gN_[-7, 4].mean() > gn_[-7, 4].mean() * 1.1,
+      (round(float(sat(gy1)), 3), float(gN_[-5, 4].max()), float(gn_[-7, 4].mean()), float(gN_[-7, 4].mean())))
+
 print(f"\n{sum(OK)}/{len(OK)} passed")
 sys.exit(0 if all(OK) else 1)

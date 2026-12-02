@@ -2,7 +2,7 @@
 
 Primitives, curves, terrain and other nodes that create geometry from nothing.
 
-28 nodes.
+29 nodes.
 
 [Back to the reference index](README.md)
 
@@ -20,6 +20,7 @@ Primitives, curves, terrain and other nodes that create geometry from nothing.
 - [Extract Silhouette (PCG)](#pcg-extractsilhouette) — Extracts the silhouette of a mesh as projected outlines or as a contour on the surface.
 - [Font (PCG)](#pcg-font) — Creates text geometry from a TrueType or OpenType font as outlines, faces or extruded solids.
 - [Grid (PCG)](#pcg-grid) — Creates a flat grid of points, polygons or lines.
+- [Ground Cover Library (PCG)](#pcg-groundcoverlibrary) — The small things of a close view: grass clumps, tall and dry grass, wildflowers, clover, pebbles, twigs, ready to scatter.
 - [IsoOffset (PCG)](#pcg-isooffset) — Converts geometry to an offset isosurface, an SDF volume or a fog volume.
 - [IsoSurface (PCG)](#pcg-isosurface) — Extracts a polygon surface or volume from an implicit function evaluated on a grid.
 - [L-System (PCG)](#pcg-lsystem) — Grows a branching structure by rewriting a premise string with rules and drawing it with a 3D turtle.
@@ -777,6 +778,46 @@ Generates a rectangular grid in the chosen plane, then rotates and translates it
 | Rotate `rx` `ry` `rz` | float [-3600..3600] | 0, 0, 0 | Rotation in degrees (X, Y, Z). |
 | Rows `rows` | int [2..4096] | 21 | Number of points in the row direction (not cells). |
 | Columns `cols` | int [2..4096] | 21 | Number of points in the column direction (not cells). |
+
+---
+
+### Ground Cover Library (PCG)
+
+<a id="pcg-groundcoverlibrary"></a>
+
+`PCG_GroundCoverLibrary` · category `PCG/generate`
+
+The small things of a close view: grass clumps, tall and dry grass, wildflowers, clover, pebbles, twigs, ready to scatter.
+
+Builds the pieces a meadow or a roadside is made of up close, each kind in **Variants** versions at the origin (y up, base at y = 0) and tagged with the prim attribute `kind` (`grass0`, `grass_tall2`, `flower_white1`, `pebble3` ...):
+
+- *grass*: a clump of 22-32 curved, tapering blades (two bends each), 0.16-0.42 m; *grass_tall* to 0.75 m with seed heads; *grass_dry* straw-coloured, leaning out;
+- *clover*: a low mat of three-lobed leaves; *flower_white*, *flower_yellow*, *flower_violet*: three stems with five to seven petals above the grass;
+- *pebble*: one to four squashed, jittered stones of 3-12 cm (20 faces each); *twig*: a short stick.
+
+Scatter points that carry the kind they want and **Copy to Points** with *Piece Attribute* `kind` lay them out. With **LOD** 1 the library holds only the grasses, with a third of their blades (wider, one bend each), named `..._l1`: merge both libraries and give the points beyond a dozen metres the `_l1` names, as an engine's LOD switch would.
+
+Blades and petals carry the ground's up as `N` (seen from either side they shade like the ground), `translucency` 0.45 (the sun shines through) and `weather` 0.2 (rain and snow mostly skip them); their `Cd` runs dark at the base to light at the tip, multiplied with the instance's colour.
+
+**Style** *Cards* makes the grasses and flowers crossed cards instead: three upright quads at 60 degrees (two at LOD 1) with uv 0..1 over each and the prim attribute `material` -- `M_GrassCard` on the grasses, `M_GrassMeadow` on the flowers. Give them Leaf Card Texture's *Grass Tuft* (Leaf Color white, Prefix M_GrassCard) and *Meadow Tuft* (Prefix M_GrassMeadow) textures, `alpha = @{material}_alpha` and `basecolor_tint = M_GrassCard`: each clump's colour tints its tuft, and a card shows a few dozen blades for two triangles, many times the density of blades for the same memory. Clover, pebbles and twigs stay geometry.
+
+**Outputs**
+
+| Output | Type | Description |
+|---|---|---|
+| `geo` | GEOMETRY | Every kind in every variant, prim attribute kind. |
+| `report` | STRING | Prims, points, kinds, LOD, style. |
+
+**Parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| Variants `variants` | int [1..16] | 4 | Versions of each kind. |
+| Grass Height `grass_height` | float [0.1..5.0] | 1 | Scales the grasses and the flower stems. |
+| Blade Width `blade_width` | float [0.1..5.0] | 1 | Scales the blades' width. |
+| LOD `lod` | int [0..1] | 0 | 0: every kind, full detail; 1: only the grasses, thinned for the middle distance (names end in _l1). |
+| Seed `rand_seed` | int [0..] | 0 | Another seed, other variants. |
+| Style `style` | menu | Blades | Blades: the grasses and flowers as geometry. Cards: as crossed alpha cards (material M_GrassCard / M_GrassMeadow, uv). Options: Blades (`blades`), Cards (`cards`). |
 
 ---
 

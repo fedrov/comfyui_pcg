@@ -415,6 +415,7 @@
    "count": "Number of points to scatter (Scatter by Density). A sparse density layer can yield fewer.",
    "density_layer": "Layer giving the scatter density. Empty scatters uniformly.",
    "ignore_minus_one": "Unique Values: do not create a point for the value -1.",
+   "density_per_area": "Scatter by Density: read the Density Layer as points per square world unit (World Size is the image's width) and scatter as many as it asks for -- Point Count is not used. Off (the default): Point Count points, the density only relative, as before (a density that is high over much of the image then gets fewer per unit area than its peak suggests).",
    "rand_seed": "Seed for jitter and scattering.",
    "set_positions": "When off, all points are placed at the origin (Height Layer is not read), while `uv` and attributes are still written.",
    "plane": "Plane the image is laid on in 3D.",

@@ -322,6 +322,7 @@
 "PCG_GeoSpreadsheet":["spreadsheet","#cfd6de"],
 "PCG_GeoToJSON":["json_out","#68c0d8"],
 "PCG_Grid":["grid","#7ec87e"],
+"PCG_GroundCoverLibrary":["scatter","#7ec87e"],
 "PCG_GroupCombine":["group_combine","#6fb7c4"],
 "PCG_GroupCreate":["group_new","#6fb7c4"],
 "PCG_GroupDelete":["group_del","#6fb7c4"],

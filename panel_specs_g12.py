@@ -1052,7 +1052,8 @@ SPECS = {
                   "color_attrib", "supersampling", "textures", "material_attrib", "uv_attrib",
                   "sun_elevation", "sun_azimuth", "haze", "clouds", "cloud_seed", "sky_samples",
                   "ground_plane", "ground_color", "exposure", "compute", "snow_line", "snow_amount",
-                  "wetness", "rain", "emit_attrib", "light_range", "weather_attrib", "translucency_attrib"],
+                  "wetness", "rain", "emit_attrib", "light_range", "weather_attrib", "translucency_attrib",
+                  "grade"],
         "inputs": {
             "width": {"row": {"kind": "vector", "members": ["width", "height"],
                               "label": "Resolution"}},
@@ -1116,6 +1117,8 @@ SPECS = {
                                     "hide": "{ look != outdoor }",
                                     "help": "A float 0..1 for thin surfaces (grass, leaf cards): lit from both "
                                             "sides, that much sunlight shines through them; absent = 0"},
+            "grade": {"label": "Grade", "section": "Outdoor", "hide": "{ look != outdoor }",
+                      "help": "natural: olive greens, lifted darks, warm highlights / cool shadows; none = as before"},
         },
     },
 

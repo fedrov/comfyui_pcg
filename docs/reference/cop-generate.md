@@ -37,7 +37,7 @@ Noise, patterns, shapes, ramps and other image sources.
 - [COP Text (PCG)](#pcg-coptext) — Renders text into an anti-aliased coverage mask, optionally composited over a layer.
 - [COP WFC (PCG)](#pcg-copwfc) — Grows a larger image out of a small sample with Wave Function Collapse, so every local window of the result also occurs in the sample.
 - [COP Worley Noise (PCG)](#pcg-copworleynoise) — Generates Worley (cellular) noise and its feature-point, cell-border, center and ID layers.
-- [Leaf Card Texture (PCG)](#pcg-leafcardtexture) — Draws the colour and cutout of a foliage card: a broadleaf twig or a conifer needle spray.
+- [Leaf Card Texture (PCG)](#pcg-leafcardtexture) — Draws the colour and cutout of a foliage card: a broadleaf twig, a conifer needle spray, or a grass or meadow tuft.
 
 ## Nodes
 
@@ -2446,12 +2446,14 @@ Covers Worley Noise and Worley Noise 3D. Image coordinates are normalised by the
 
 `PCG_LeafCardTexture` · category `PCG/cop`
 
-Draws the colour and cutout of a foliage card: a broadleaf twig or a conifer needle spray.
+Draws the colour and cutout of a foliage card: a broadleaf twig, a conifer needle spray, or a grass or meadow tuft.
 
 A tree made of leaf cards reads as a cloud of green quads unless each card is cut out to a twig of leaves. This node draws that texture.
 
 - **Broadleaf Twig**: a stem rising from the bottom centre, ovate leaves on alternate sides on short petioles (a lighter midrib, faint veins, darker toward the edge), each leaf its own shade, and one at the tip.
 - **Conifer Spray**: a stem with side shoots, all covered in needles that point forward and out, shorter toward each tip.
+- **Grass Tuft**: Leaves blades rising from along the bottom edge, tapered and curved, leaning out from the middle, darker at the base than at the tip, a few of them dry straw: the texture of a ground cover card (Ground Cover Library, Style Cards).
+- **Meadow Tuft**: the same, thinner, with flowering stems among the blades (white, yellow and violet heads with a yellow centre).
 
 The twig is rooted at uv (0.5, 0) with v up, the way Tree Generator's cards stand on their branch. The image has two layers: `<Prefix>_C`, the linear colour (Leaf Color times the pattern), and `<Prefix>_alpha`, antialiased. The colour is carried a few texels past the leaves, so mip levels and bilinear lookups at the cutout's edge stay green instead of fading to black.
 
@@ -2467,9 +2469,9 @@ With Prefix set to the card material's name, Geometry Preview's `basecolor = @{m
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| Kind `kind` | menu | Broadleaf Twig | Broadleaf Twig or Conifer Spray. Options: Broadleaf Twig (`broadleaf`), Conifer Spray (`conifer`). |
+| Kind `kind` | menu | Broadleaf Twig | Broadleaf Twig, Conifer Spray, Grass Tuft or Meadow Tuft. Options: Broadleaf Twig (`broadleaf`), Conifer Spray (`conifer`), Grass Tuft (`grass`), Meadow Tuft (`meadow`). |
 | Resolution `resolution` | int [16..4096] | 512 | Width and height in pixels (the card is square). |
-| Leaves `leaves` | int [1..40] | 9 | Leaves on the twig, the last one at the tip (conifer: the number of side shoots). |
+| Leaves `leaves` | int [1..200] | 9 | Leaves on the twig, the last one at the tip (conifer: the number of side shoots; grass: the blades; meadow: the blades, with one flower for every eight). |
 
 *Colour*
 
