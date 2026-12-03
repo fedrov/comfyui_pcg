@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import csv
 import json
-import math
 import os
 
 CM = 100.0

@@ -8,7 +8,7 @@ Produces four engine-ready rock assets in one run, fully procedurally and withou
 - a convex-decomposition collision mesh (`UCX_` prefix, one convex hull per piece, at most 32 points / 60 triangles each);
 - textures: BaseColor (sRGB), Normal (tangent space, OpenGL +Y), ORM (AO, roughness and metallic packed) and Height (16-bit, with its range in a `.json` next to it). Detail finer than the high poly's voxels (bedding grooves, cracks, hand-sized weathering lumps and pits, grain, colour speckle and rusty iron staining) is computed per texel after the bake, so the 1024 px per rock carry real detail.
 
-![LOD0 with the baked textures, studio preview](images/pcg_prod_rock_assets.png)
+![LOD0 with the baked textures, studio preview](images/pcg_prod_rock_assets.webp)
 
 ## Load it
 

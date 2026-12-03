@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL
+from .core import Geometry, POINT, PRIM, DETAIL
 from .groups import resolve
 from . import ramp as _rp
 

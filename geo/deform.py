@@ -102,7 +102,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL
+from .core import Geometry, POINT, VERTEX
 from .groups import resolve
 from . import adjacency as _adj
 

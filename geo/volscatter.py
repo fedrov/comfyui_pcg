@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT
+from .core import Geometry
 from .inside import inside_mesh, prepare
 
 MODES = ("random", "grid")

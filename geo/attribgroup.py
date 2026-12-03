@@ -48,7 +48,7 @@ import re
 
 import numpy as np
 
-from .core import POINT, VERTEX, PRIM, DETAIL, is_string
+from .core import POINT, PRIM, DETAIL, is_string
 from .groups import resolve
 from .ops import match_names
 from .topology import topology

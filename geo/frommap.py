@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, is_string
+from .core import Geometry, POINT, VERTEX, PRIM, is_string
 from .groups import resolve
 from .cop.core import CopImage, DEFAULT_LAYER
 from .cop import filters as _flt

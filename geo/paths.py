@@ -31,7 +31,6 @@ instead of inserting zero-length segments.
 from __future__ import annotations
 
 import heapq
-import math
 import re
 
 import numpy as np

@@ -2,7 +2,7 @@
 
 Scatters points over a noisy ground plane, gives every point a random size and rotation, and copies a small rock onto each point. This is the basic instancing pattern behind most set dressing: a surface, a point cloud with per-point attributes, and Copy to Points.
 
-![Rocks scattered over rolling ground](images/tutorial_02_scatter_copy.png)
+![Rocks scattered over rolling ground](images/tutorial_02_scatter_copy.webp)
 
 ## Load it
 

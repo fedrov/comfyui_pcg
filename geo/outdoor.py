@@ -20,6 +20,8 @@ rasterizer, shadow map, AO and texture code.
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 from .core import POINT
@@ -87,6 +89,74 @@ def _trim():
     except ImportError:
         pass
 
+
+
+# the last renders' surfaces, least recently used first: key -> (weak references to the inputs' arrays, the buffers).
+# PCG_OUTDOOR_CACHE_SLOTS of them (2: two cameras' shots interleaved -- street, air, street at dusk, air under snow
+# -- all reuse; each holds a supersampled frame's buffers, several hundred MB)
+from collections import OrderedDict as _OD
+_SURF = _OD()
+
+
+def _slots():
+    try:
+        return max(1, int(os.environ.get("PCG_OUTDOOR_CACHE_SLOTS", "2")))
+    except ValueError:
+        return 2
+
+
+def _arrays_of(o):
+    """(labels, arrays) of a Geometry or COP image: everything its content is made of. Arrays are read-only in this
+    plugin (a node that changes one makes a new one), so the same live arrays mean the same content."""
+    from .core import Geometry as _G
+    from .cop.core import CopImage as _C
+    out = []
+    if isinstance(o, _G):
+        for c_, d_ in o.attribs.items():
+            out += [(("a", c_, n_), d_[n_]) for n_ in sorted(d_)]
+        for c_, d_ in o.groups.items():
+            out += [(("g", c_, n_), d_[n_]) for n_ in sorted(d_)]
+        out += [(("t", n_), getattr(o, n_)) for n_ in ("vertex_point", "prim_offset", "prim_closed", "prim_type")]
+        out += [(("d", repr(sorted(o.prim_data))), None)]
+    elif isinstance(o, _C):
+        out += [(("l", n_), o._layers[n_]) for n_ in sorted(o._layers)]
+        out += [(("r", o.xres, o.yres), None)]
+    else:
+        return None
+    return out
+
+
+def _surf_key(geo, extra, tex_cop, detail_cop, splat_cop, cam, W, H, k, *rest):
+    """(key, weak references) of a render's surfaces, or (None, None) when an input cannot be tracked."""
+    import weakref
+    key, refs = [], []
+    for o in (geo, extra, tex_cop, detail_cop, splat_cop):
+        if o is None:
+            key.append(None)
+            continue
+        items = _arrays_of(o)
+        if items is None:
+            return None, None
+        part = []
+        for lab, a in items:
+            if a is None:
+                part.append(lab)
+                continue
+            try:
+                refs.append(weakref.ref(a))
+            except TypeError:
+                return None, None
+            part.append((lab, id(a)))
+        key.append(tuple(part))
+    cv = tuple((n_, tuple(np.asarray(cam[n_], np.float64).reshape(-1).round(9)))
+               for n_ in ("eye", "forward", "right", "up", "fov", "near") if n_ in cam)
+    key += [cv, int(W), int(H), int(k), tuple(repr(r_) for r_ in rest)]
+    return tuple(key), refs
+
+
+def clear_surface_cache():
+    """Drop the reused surfaces (memory: a supersampled frame's buffers, several hundred MB)."""
+    _SURF.clear()
 
 def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, color_attrib="Cd", ssaa=2,
                    textures="", tex_root=None, material_attrib="material", uv_attrib="uv", sun_elev=35.0,
@@ -179,151 +249,213 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
         LAST_STAGES.append((name, now - _t[0]))
         _t[0] = now
     LAST_STAGES.append(("device", "cpu" if dev is None else str(dev)))
-    rasts, Ts = [], []
-    for g_ in parts:
-        ts, T = K.soup(g_)
-        ts, T, hid = S.shadow_only_split(g_, ts, T)
-        atest, acut = S.alpha_tester(g_, tex, tex_root, material_attrib, uv_attrib, (tex_cop, splat_cop, detail_cop),
-                                     rep)
-        acut = S.alpha_shadow_cut(g_, tex, acut, material_attrib)
-        if acut is not None:                                 # cut-out faces cast no sun or sky shadow
-            T = (T[0], T[1][~acut[T[2]]])
-        Ts.append(T[:2])
-        r_ = R.rasterize(g_, cam, max_pairs=S.raster_pairs(dev), soup=ts,
-                         alpha=S.with_hidden(atest, hid), device=dev, compact=True)
-        # the alpha test holds the geometry's uv sets (four per impostor card, per vertex: a hundred MB or more
-        # over a forest): let it go now, not at the end of the render
-        del ts, atest, acut, hid
-        # the frame buffers at half width (a supersampled frame: a few hundred MB per geometry otherwise)
-        r_["bary"] = r_["bary"].astype(np.float32)
-        r_["z"] = r_["z"].astype(np.float32)
-        r_["hit"] = r_["hit"].astype(np.int32) if len(r_["src"]) < 2 ** 31 else r_["hit"]
-        rasts.append(r_)
-        del r_
-    stage("rasterize")
-    if len(parts) > 1:                                       # the nearer of the two surfaces wins each pixel
-        za = np.where(rasts[0]["hit"] >= 0, rasts[0]["z"], np.inf)
-        zb = np.where(rasts[1]["hit"] >= 0, rasts[1]["z"], np.inf)
-        wb = zb < za
-        rasts[0]["hit"] = np.where(wb, -1, rasts[0]["hit"])
-        rasts[1]["hit"] = np.where(wb, rasts[1]["hit"], -1)
-        zall = np.minimum(za, zb)
-        del za, zb, wb
-        for r_ in rasts:                                     # the depth is in zall from here on
-            r_.pop("z", None)
+    # the surfaces (rasterized, shaded normals, textured albedo and PBR maps) depend on the geometry, the camera and
+    # the textures only: shots of one scene from one camera in other light (dusk, rain) reuse them (_SURF)
+    ckey, crefs = _surf_key(geo, extra, tex_cop, detail_cop, splat_cop, cam, W, H, k, textures, tex_root,
+                            material_attrib, uv_attrib, color_attrib, translucency_attrib, ground, dev)
+    ent = _SURF.get(ckey) if ckey is not None else None
+    hitc = ent is not None and all(r_() is not None for r_ in ent[0])
+    if not hitc:
+        _SURF.pop(ckey, None)
+        while len(_SURF) > _slots() - 1:                     # the oldest buffers go before this render's are made
+            _SURF.popitem(last=False)
+        rasts, Ts, cutc, zbeh = [], [], [], []
+        wpat = str((tex or {}).get("water", "")).split()
+        for g_ in parts:
+            ts, T = K.soup(g_)
+            ts, T, hid = S.shadow_only_split(g_, ts, T)
+            atest, acut = S.alpha_tester(g_, tex, tex_root, material_attrib, uv_attrib, (tex_cop, splat_cop, detail_cop),
+                                         rep)
+            wf_ = _water_prims(g_, wpat, material_attrib)
+            if wf_ is not None and not wf_.all() and _any_in_view(g_, ts, wf_, cam):
+                # what lies under the water: the part drawn again without its water faces, at the output's size
+                # (the depth is smooth), now -- before the frame's buffers -- since it is the whole terrain again.
+                # Shallow water shows its bed and a line of foam at the bank instead of a hard edge
+                rb_ = R.rasterize(g_, dict(cam, xres=W // k, yres=H // k), max_pairs=S.raster_pairs(dev), soup=ts,
+                                  alpha=S.with_hidden(atest, wf_ if hid is None else (hid | wf_)), device=dev)
+                zbeh.append(np.where(rb_["hit"] >= 0, rb_["z"], np.inf).astype(np.float32))
+                del rb_
+                _trim()
+            del wf_
+            acut = S.alpha_shadow_cut(g_, tex, acut, material_attrib)
+            cc_ = S.alpha_shadow_cutout(g_, tex, acut, material_attrib)
+            if cc_ is not None:                                  # ... these cast theirs through the cutout
+                # (kept for the shadows: those faces alone, with their own alpha test -- the part's holds the uv
+                # sets of every impostor card, a hundred MB or more)
+                from .ops import delete_prims as _dp
+                gc_ = _dp(g_, cc_)
+                at_, _ = S.alpha_tester(gc_, tex, tex_root, material_attrib, uv_attrib,
+                                        (tex_cop, splat_cop, detail_cop), None)
+                cutc.append((gc_, K.soup(gc_)[0], at_))
+                del gc_, at_
+            if acut is not None:                                 # cut-out faces cast no sun or sky shadow
+                T = (T[0], T[1][~acut[T[2]]])
+            Ts.append(T[:2])
+            r_ = R.rasterize(g_, cam, max_pairs=S.raster_pairs(dev), soup=ts,
+                             alpha=S.with_hidden(atest, hid), device=dev, compact=True)
+            # the alpha test holds the geometry's uv sets (four per impostor card, per vertex: a hundred MB or more
+            # over a forest): let it go now, not at the end of the render
+            del ts, atest, acut, hid
+            # the frame buffers at half width (a supersampled frame: a few hundred MB per geometry otherwise)
+            r_["bary"] = r_["bary"].astype(np.float32)
+            r_["z"] = r_["z"].astype(np.float32)
+            r_["hit"] = r_["hit"].astype(np.int32) if len(r_["src"]) < 2 ** 31 else r_["hit"]
+            rasts.append(r_)
+            del r_
+        stage("rasterize")
+        if len(parts) > 1:                                       # the nearer of the two surfaces wins each pixel
+            za = np.where(rasts[0]["hit"] >= 0, rasts[0]["z"], np.inf)
+            zb = np.where(rasts[1]["hit"] >= 0, rasts[1]["z"], np.inf)
+            wb = zb < za
+            rasts[0]["hit"] = np.where(wb, -1, rasts[0]["hit"])
+            rasts[1]["hit"] = np.where(wb, rasts[1]["hit"], -1)
+            zall = np.minimum(za, zb)
+            del za, zb, wb
+            for r_ in rasts:                                     # the depth is in zall from here on
+                r_.pop("z", None)
+        else:
+            zall = rasts[0]["z"]
+        _trim()
+        masks = [r_["hit"] >= 0 for r_ in rasts]
+        m = masks[0] | masks[1] if len(masks) > 1 else masks[0]
+        dfw = (D @ fwd.astype(np.float32))                      # cos between ray and forward: z -> distance
+        dist = np.where(m, zall / np.maximum(dfw, 1e-6), np.inf).astype(np.float32)
+        del zall
+        P = (eye[None, None] + D * np.where(m, dist, 0.0)[..., None]).astype(np.float32)
+        # face normals once (Newell, length = area): the per-pixel geometric normal, the fallback of the shading normal,
+        # and the face size for the shadow normal offset
+        from .ops import prim_normals as _pn
+        FN = np.zeros((H, W, 3), np.float32)
+        off = np.zeros(m.shape, np.float32)                      # face size per pixel, for the shadow normal offset
+        for g_, r_, mk in zip(parts, rasts, masks):
+            pn = np.asarray(_pn(g_, normalize=False), np.float32)
+            ar = np.linalg.norm(pn, axis=1)
+            pn /= np.maximum(ar, 1e-20)[:, None]
+            pid = r_["src"][r_["hit"][mk]]
+            FN[mk] = pn[pid]
+            off[mk] = 0.5 * np.sqrt(ar[pid])
+            del pn, ar, pid
+        N = np.zeros((H, W, 3), np.float32)
+        for g_, r_, mk in zip(parts, rasts, masks):
+            N[mk] = S._smooth_normals(g_, r_, FN)[mk]
+        # a face seen from behind turns its normals to the viewer; an authored normal that already faces the viewer stays
+        # (grass and foliage cards carry the ground's up as N, so both sides of a blade shade like the ground)
+        # water: the faces whose material the textures' 'water' line names (wildcards) shade as a water surface
+        wat = None
+        if wpat:
+            import fnmatch as _fn
+            from .core import PRIM as _PRW
+            for g_, r_, mk in zip(parts, rasts, masks):
+                ma_ = g_.get(_PRW, material_attrib)
+                if ma_ is None:
+                    continue
+                nm_, pm_ = np.unique(np.asarray(ma_).reshape(g_.nprims, -1)[:, 0].astype(str), return_inverse=True)
+                ok_ = np.array([any(_fn.fnmatchcase(n_, p_) for p_ in wpat) for n_ in nm_], bool)
+                if not ok_.any():
+                    continue
+                if wat is None:
+                    wat = np.zeros((H, W), bool)
+                wat[mk] = ok_[pm_[r_["src"][r_["hit"][mk]]]]
+            if wat is not None and not wat.any():
+                wat = None
+        # the water's depth along each view ray, to what lies under it (drawn above)
+        wdep = None
+        if wat is not None and zbeh:
+            zb_ = np.minimum.reduce(zbeh) if len(zbeh) > 1 else zbeh[0]
+            zb_ = np.repeat(np.repeat(zb_, k, 0), k, 1)
+            wdep = np.full((H, W), np.inf, np.float32)
+            wdep[wat] = np.maximum(zb_[wat] / np.maximum(dfw[wat], 1e-6) - dist[wat], 0.0)
+            del zb_
+        del zbeh
+        trn = None
+        if translucency_attrib:
+            for g_, r_, mk in zip(parts, rasts, masks):
+                if not (g_.has(POINT, translucency_attrib) or any(g_.has(c_, translucency_attrib) for c_ in _CLASSES)):
+                    continue
+                e_ = _attrib_image(g_, r_, translucency_attrib)
+                if e_ is None:
+                    continue
+                if trn is None:
+                    trn = np.zeros((H, W), np.float32)
+                trn[mk] = np.clip(e_[..., 0][mk], 0.0, 1.0)
+                del e_
+            if trn is not None and not (trn > 0).any():
+                trn = None
+        flip = (FN * D).sum(-1) > 0
+        # (a thin surface keeps its authored normal: grass carries the ground's up, which a view from below the
+        # blades -- up a slope -- would otherwise turn down, into the dark)
+        turn = flip & ((N * D).sum(-1) > 0)
+        if trn is not None:
+            turn &= ~(trn > 0)
+        N[turn] *= -1
+        del turn
+        FN[flip] *= -1
+
+        _trim()
+        bbs = [np.asarray(g_.bbox(), np.float64) for g_ in parts]
+        lo, hi = np.min([b_[0] for b_ in bbs], 0), np.max([b_[1] for b_ in bbs], 0)
+        center = (lo + hi) / 2
+        radius = max(float(np.linalg.norm(hi - lo)) / 2, 1e-6)
+        gplane = np.zeros(m.shape, bool)
+        if ground:
+            gy = lo[1] - 1e-4 * radius
+            with np.errstate(divide="ignore", invalid="ignore"):
+                tg = ((gy - eye[1]) / D[..., 1]).astype(np.float32)
+            gplane = (D[..., 1] < -1e-5) & (tg > 0) & ((~m) | (tg < dist))
+            P[gplane] = eye.astype(np.float32)[None] + D[gplane] * tg[gplane][:, None]
+            dist[gplane] = tg[gplane]
+            N[gplane] = (0.0, 1.0, 0.0)
+            FN[gplane] = (0.0, 1.0, 0.0)
+            del tg
+        surf = m & ~gplane
+        valid = surf | gplane
+
+        alb = np.full((H, W, 3), S.srgb_to_linear(np.array([0.72, 0.72, 0.72])), np.float32)
+        for g_, r_, mk in zip(parts, rasts, masks):
+            cd = _attrib_image(g_, r_, str(color_attrib).strip() or "Cd")
+            if cd is not None:
+                cd = np.repeat(cd, 3, -1) if cd.shape[2] == 1 else cd[..., :3]
+                alb[mk] = S.srgb_to_linear(cd[mk])
+            del cd
+        pbr = {"ao": np.ones((H, W), np.float32), "roughness": np.full((H, W), 0.8, np.float32),
+               "metallic": np.zeros((H, W), np.float32)}
+        # the weather reads the surface's own up-ness (the mesh normal) more than the normal map's: snow and water lie
+        # where the ground is flat at the scale of metres, not on every up-facing flank of a fine ripple
+        ny_mesh = N[..., 1].astype(np.float16)                  # (blurred for the weather, later)
+        if tex:
+            for g_, r_, mk in zip(parts, rasts, masks):
+                S._apply_textures(g_, r_, alb, N, surf & mk, tex, tex_root, material_attrib, uv_attrib, rep, tex_cop, pbr,
+                                  cop_detail=detail_cop, P=P, cop_splat=splat_cop, rate=k, eye=eye)
+                _trim()
+        _trim()
+        use_pbr = any(sl in tex for sl in S._PBR_SLOTS)
+        if ckey is not None and os.environ.get("PCG_OUTDOOR_CACHE", "1") != "0":
+            _SURF[ckey] = (crefs, dict(
+                parts=parts, rasts=rasts, masks=masks, m=m, dist=dist, P=P, FN=FN, off=off, N=N, wat=wat, wdep=wdep, trn=trn,
+                gplane=gplane, surf=surf, valid=valid, alb=alb, pbr=pbr, rep={k_: list(v_) for k_, v_ in rep.items()},
+                use_pbr=use_pbr, Ts=Ts, center=center, radius=radius, ny_mesh=ny_mesh, cutc=cutc))
     else:
-        zall = rasts[0]["z"]
-    _trim()
-    masks = [r_["hit"] >= 0 for r_ in rasts]
-    m = masks[0] | masks[1] if len(masks) > 1 else masks[0]
-    dfw = (D @ fwd.astype(np.float32))                      # cos between ray and forward: z -> distance
-    dist = np.where(m, zall / np.maximum(dfw, 1e-6), np.inf).astype(np.float32)
-    del zall
-    P = (eye[None, None] + D * np.where(m, dist, 0.0)[..., None]).astype(np.float32)
-    # face normals once (Newell, length = area): the per-pixel geometric normal, the fallback of the shading normal,
-    # and the face size for the shadow normal offset
-    from .ops import prim_normals as _pn
-    FN = np.zeros((H, W, 3), np.float32)
-    off = np.zeros(m.shape, np.float32)                      # face size per pixel, for the shadow normal offset
-    for g_, r_, mk in zip(parts, rasts, masks):
-        pn = np.asarray(_pn(g_, normalize=False), np.float32)
-        ar = np.linalg.norm(pn, axis=1)
-        pn /= np.maximum(ar, 1e-20)[:, None]
-        pid = r_["src"][r_["hit"][mk]]
-        FN[mk] = pn[pid]
-        off[mk] = 0.5 * np.sqrt(ar[pid])
-        del pn, ar, pid
-    N = np.zeros((H, W, 3), np.float32)
-    for g_, r_, mk in zip(parts, rasts, masks):
-        N[mk] = S._smooth_normals(g_, r_, FN)[mk]
-    # a face seen from behind turns its normals to the viewer; an authored normal that already faces the viewer stays
-    # (grass and foliage cards carry the ground's up as N, so both sides of a blade shade like the ground)
-    # water: the faces whose material the textures' 'water' line names (wildcards) shade as a water surface
-    wat = None
-    wpat = str((tex or {}).get("water", "")).split()
-    if wpat:
-        import fnmatch as _fn
-        from .core import PRIM as _PRW
-        for g_, r_, mk in zip(parts, rasts, masks):
-            ma_ = g_.get(_PRW, material_attrib)
-            if ma_ is None:
-                continue
-            nm_, pm_ = np.unique(np.asarray(ma_).reshape(g_.nprims, -1)[:, 0].astype(str), return_inverse=True)
-            ok_ = np.array([any(_fn.fnmatchcase(n_, p_) for p_ in wpat) for n_ in nm_], bool)
-            if not ok_.any():
-                continue
-            if wat is None:
-                wat = np.zeros((H, W), bool)
-            wat[mk] = ok_[pm_[r_["src"][r_["hit"][mk]]]]
-        if wat is not None and not wat.any():
-            wat = None
-    trn = None
-    if translucency_attrib:
-        for g_, r_, mk in zip(parts, rasts, masks):
-            if not (g_.has(POINT, translucency_attrib) or any(g_.has(c_, translucency_attrib) for c_ in _CLASSES)):
-                continue
-            e_ = _attrib_image(g_, r_, translucency_attrib)
-            if e_ is None:
-                continue
-            if trn is None:
-                trn = np.zeros((H, W), np.float32)
-            trn[mk] = np.clip(e_[..., 0][mk], 0.0, 1.0)
-            del e_
-        if trn is not None and not (trn > 0).any():
-            trn = None
-    flip = (FN * D).sum(-1) > 0
-    # (a thin surface keeps its authored normal: grass carries the ground's up, which a view from below the
-    # blades -- up a slope -- would otherwise turn down, into the dark)
-    turn = flip & ((N * D).sum(-1) > 0)
-    if trn is not None:
-        turn &= ~(trn > 0)
-    N[turn] *= -1
-    del turn
-    FN[flip] *= -1
-
-    _trim()
-    bbs = [np.asarray(g_.bbox(), np.float64) for g_ in parts]
-    lo, hi = np.min([b_[0] for b_ in bbs], 0), np.max([b_[1] for b_ in bbs], 0)
-    center = (lo + hi) / 2
-    radius = max(float(np.linalg.norm(hi - lo)) / 2, 1e-6)
-    gplane = np.zeros(m.shape, bool)
-    if ground:
-        gy = lo[1] - 1e-4 * radius
-        with np.errstate(divide="ignore", invalid="ignore"):
-            tg = ((gy - eye[1]) / D[..., 1]).astype(np.float32)
-        gplane = (D[..., 1] < -1e-5) & (tg > 0) & ((~m) | (tg < dist))
-        P[gplane] = eye.astype(np.float32)[None] + D[gplane] * tg[gplane][:, None]
-        dist[gplane] = tg[gplane]
-        N[gplane] = (0.0, 1.0, 0.0)
-        FN[gplane] = (0.0, 1.0, 0.0)
-        del tg
+        _SURF.move_to_end(ckey)
+        v_ = ent[1]
+        (parts, rasts, masks, m, dist, P, FN, off, N, wat, wdep, trn, gplane, surf, valid, alb, pbr, use_pbr, Ts,
+         center, radius, ny_mesh, cutc) = (v_[n_] for n_ in ("parts", "rasts", "masks", "m", "dist", "P", "FN", "off",
+                                                            "N", "wat", "wdep", "trn", "gplane", "surf", "valid",
+                                                            "alb", "pbr", "use_pbr", "Ts", "center", "radius",
+                                                            "ny_mesh", "cutc"))
+        rep = {k_: list(v2_) for k_, v2_ in v_["rep"].items()}
+        stage("surfaces (reused from the previous shot)")
     del D
-    surf = m & ~gplane
-    valid = surf | gplane
-
-    alb = np.full((H, W, 3), S.srgb_to_linear(np.array([0.72, 0.72, 0.72])), np.float32)
-    for g_, r_, mk in zip(parts, rasts, masks):
-        cd = _attrib_image(g_, r_, str(color_attrib).strip() or "Cd")
-        if cd is not None:
-            cd = np.repeat(cd, 3, -1) if cd.shape[2] == 1 else cd[..., :3]
-            alb[mk] = S.srgb_to_linear(cd[mk])
-        del cd
+    # the ground plane's colour is the shot's (set on the reused albedo too: every shot writes its own there)
     alb[gplane] = S.srgb_to_linear(np.asarray(ground_color, np.float64))
-    pbr = {"ao": np.ones((H, W), np.float32), "roughness": np.full((H, W), 0.8, np.float32),
-           "metallic": np.zeros((H, W), np.float32)}
-    # the weather reads the surface's own up-ness (the mesh normal) more than the normal map's: snow and water lie
-    # where the ground is flat at the scale of metres, not on every up-facing flank of a fine ripple
+    if float(snow_amount) > 0 or float(wetness) > 0:
+        # the weather changes the albedo, the normals and the PBR maps: on copies (the reused ones stay as they were)
+        alb, N = alb.copy(), N.copy()
+        pbr = {k_: v2_.copy() for k_, v2_ in pbr.items()}
     ny_geo = None
     if float(snow_amount) > 0 or float(wetness) > 0:
         # ... and at the scale of a slope, not of each gully on it: blurred over the surface (about 1/80 of the frame)
-        ny_geo = _blur_masked(N[..., 1], m & ~gplane, max(2, W // 160))
-    if tex:
-        for g_, r_, mk in zip(parts, rasts, masks):
-            S._apply_textures(g_, r_, alb, N, surf & mk, tex, tex_root, material_attrib, uv_attrib, rep, tex_cop, pbr,
-                              cop_detail=detail_cop, P=P, cop_splat=splat_cop, rate=k)
-            _trim()
-    _trim()
-    use_pbr = any(sl in tex for sl in S._PBR_SLOTS)
+        ny_geo = _blur_masked(ny_mesh.astype(np.float32), m & ~gplane, max(2, W // 160))
+    del ny_mesh
     emit = None
     wet_img = None
     if emit_attrib:
@@ -364,8 +496,8 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
     rasts = masks = None
     if report is not None:
         report.update({k_: sorted(set(v)) for k_, v in rep.items()})
-
-    stage("surfaces and textures")
+    if not hitc:
+        stage("surfaces and textures")
     # sun shadows: the shadow map frames the geometry; the ground plane beyond it is lit
     # the shadow map frames what the camera sees (a big scene shot from inside would get coarse texels otherwise)
     # (receivers are what must be inside the map: the visible surfaces, and the visible ground around the geometry
@@ -385,7 +517,6 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
     # ── sun: one 4096² depth map of what the camera sees, soft shadows with contact hardening
     off[gplane] = 0.0
     sres = 4096 if k * max(width, height) > 1500 else 2048
-    off = np.minimum(off, 8.0 * sr_ * 2.0 / sres)
     L32 = L.astype(np.float32)
     vi = np.nonzero(valid)
     from .progress import check as _cancel
@@ -395,18 +526,61 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
     T = Ts[0] if len(Ts) == 1 else (np.concatenate([Ts[0][0], Ts[1][0]]),
                                     np.concatenate([Ts[0][1], Ts[1][1] + len(Ts[0][0])]))
     del Ts
-    if dev is not None:
-        dmap, meta = K.depth_map_t(K.to_device(T, dev), L, sc_, sr_, sres)
-        dmap = dmap.cpu().numpy()
-    else:
-        dmap, meta = K.depth_map(T, L, sc_, sr_, sres)
-    _trim()
+    # a second, near cascade when the view runs from the camera's feet to a far horizon: the one map over all of it
+    # has metre-wide texels, and the shadows on the ground near the camera come out blocky. The near map covers
+    # the nearest third of what is seen; its pixels blend into the far map's over the outer fifth of its radius
+    casc = [(sc_, sr_)]
+    if vis_p is not None and len(vis_p) > 64:
+        dv_ = np.linalg.norm(vis_p - eye[None], axis=1)
+        nv_ = vis_p[dv_ < np.percentile(dv_, 33)]
+        if len(nv_) > 32:
+            scn = np.median(nv_, 0)
+            srn = float(np.percentile(np.linalg.norm(nv_ - scn, axis=1), 98)) * 1.15
+            if 1e-3 < srn < 0.4 * sr_:
+                casc.append((scn, srn))
+
+    def _depth(c_, r_):
+        if dev is not None:
+            d_, m_ = K.depth_map_t(K.to_device(T, dev), L, c_, r_, sres)
+            d_ = d_.cpu().numpy()
+        else:
+            d_, m_ = K.depth_map(T, L, c_, r_, sres)
+        for g_, ts_, at_ in cutc:                # alpha_shadow_cutout: the cards' cut-out shapes join the map
+            d_ = _cutout_depth(d_, m_, g_, ts_, at_, dev)
+        return d_, m_
     sh = np.ones(valid.shape, np.float32)
     step = 1 << 20
-    for s0 in range(0, len(vi[0]), step):
-        so = (vi[0][s0:s0 + step], vi[1][s0:s0 + step])
-        sh[so] = K.sun_shadow(dmap, meta, P[so], FN[so], offset=off[so])
-    del dmap
+    wn = None
+    if len(casc) > 1:                        # the near cascade's share per pixel (1 inside, 0 beyond it)
+        scn, srn = casc[1]
+        wn = np.zeros(valid.shape, np.float32)
+        for s0 in range(0, len(vi[0]), step):
+            so = (vi[0][s0:s0 + step], vi[1][s0:s0 + step])
+            rr_ = np.linalg.norm(P[so].astype(np.float64) - scn[None], axis=1) / srn
+            t_ = np.clip((rr_ - 0.75) / 0.2, 0.0, 1.0)
+            wn[so] = 1.0 - t_ * t_ * (3 - 2 * t_)
+    if wn is not None:
+        sh[vi] = 0.0                         # the two cascades' terms are summed (weights 1 - w and w)
+    for ci_, (c_, r_) in enumerate(casc):
+        dmap, meta = _depth(c_, r_)
+        _trim()
+        off_c = np.minimum(off, 8.0 * r_ * 2.0 / sres)
+        for s0 in range(0, len(vi[0]), step):
+            so = (vi[0][s0:s0 + step], vi[1][s0:s0 + step])
+            if wn is None:
+                sh[so] = K.sun_shadow(dmap, meta, P[so], FN[so], offset=off_c[so])
+                continue
+            w_ = wn[so]
+            need = (w_ < 1.0) if ci_ == 0 else (w_ > 0.0)
+            if not need.any():
+                continue
+            s_ = K.sun_shadow(dmap, meta, P[so][need], FN[so][need], offset=off_c[so][need])
+            wt = (1.0 - w_[need]) if ci_ == 0 else w_[need]
+            cur = sh[so]
+            cur[need] += wt * s_
+            sh[so] = cur
+        del dmap, off_c
+    del wn
     # Faces turned away from the sun are in their own shadow, faces at a grazing angle fade into it (with
     # smooth-normal shading, treating grazing faces as lit lights single triangles along every terminator of a
     # coarse mesh; the normal offset in sun_shadow handles the acne)
@@ -457,7 +631,6 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
     sky_flat = (sky_fn(dd) * dd[:, 1:2]).sum(0) * (2.0 / 16)
     gcol = np.asarray(S.srgb_to_linear(np.asarray(ground_color, np.float64))) if ground else alb_mean
     bounce = gcol * (sun * max(float(L[1]), 0.0) * lit_frac + sky_flat)
-    cam_d = float(np.linalg.norm(eye - center))
     env = _env(L)
     Ept = _point_lights(lights, P, N, valid, eye, fwd, rgt, up, th, aspect, float(light_range)) \
         if lights is not None and lights.npoints else None
@@ -504,7 +677,8 @@ def _render_outdoor(geo, width=512, height=512, cam=None, elev=25.0, azim=35.0, 
             w_ = wat[so]
             if w_.any():
                 lin[w_] = _water(lin[w_], P[so][w_], N[so][w_].astype(np.float64), Dv[w_], dist[so][w_], L, sun,
-                                 sh[so][w_], clouds, cloud_seed, px_world / max(dmed, 1e-6))
+                                 sh[so][w_], clouds, cloud_seed, px_world / max(dmed, 1e-6),
+                                 depth=None if wdep is None else wdep[so][w_])
         if Ept is not None:
             lin = lin + alb[so].astype(np.float64) * Ept[so].astype(np.float64) * occ[so][:, None]
         if emit is not None:
@@ -608,12 +782,14 @@ render_outdoor.__doc__ = _render_outdoor.__doc__
 _CLASSES = ("vertex", "prim", "detail")
 
 
-def _water(body, P, N, D, dist, L, sun, sh, clouds, cloud_seed, px_per_m):
+def _water(body, P, N, D, dist, L, sun, sh, clouds, cloud_seed, px_per_m, depth=None):
     """
     A water surface on its pixels: (n, 3) linear. The sky (with its clouds) mirrored by Fresnel's law (2 % head-on,
     all of it at a grazing angle) over ripples of 3 m and 0.8 m -- each fading out where it would be under a pixel,
     so far water is a calm mirror, not noise --, the sun's glint off them where the sun is not shadowed, and below it
-    the surface's own shading (its colour: the water's body) for the light that is not reflected.
+    the surface's own shading (its colour: the water's body) for the light that is not reflected. depth: the water
+    along each view ray (metres, inf = deep): where it is shallow the bed shows through (sand, lit by the sun and the
+    sky, its red absorbed first), and a broken line of foam runs along the bank.
     """
     x, z = P[:, 0], P[:, 2]
     n = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
@@ -638,7 +814,19 @@ def _water(body, P, N, D, dist, L, sun, sh, clouds, cloud_seed, px_per_m):
     hh = L[None] - D
     hh /= np.linalg.norm(hh, axis=1, keepdims=True)
     glint = np.clip((n * hh).sum(1), 0.0, 1.0) ** 300 * 6.0 * np.asarray(sh, np.float64) * (L[1] > 0)
-    return body * (1.0 - F) * 0.6 + sky * F + glint[:, None] * np.asarray(sun)[None] * F
+    under = body * 0.6
+    if depth is not None:
+        dep = np.nan_to_num(np.asarray(depth, np.float64), nan=1e3, posinf=1e3)
+        light = np.asarray(sun, np.float64)[None] * (max(float(L[1]), 0.0) * np.asarray(sh, np.float64))[:, None] \
+            + K.sky(np.array([[0.0, 1.0, 0.0]]), L, sun=False)[0][None] * 1.6
+        bed = np.array([0.36, 0.30, 0.20]) * light                         # wet sand under the water
+        tr = np.exp(-dep[:, None] * np.array([0.9, 0.35, 0.25]))           # red goes first, then green
+        see = np.exp(-dep / 0.9)[:, None]                                  # the bed shows to about a metre
+        under = under * (1.0 - see) + bed * tr * see
+        fo = (1.0 - np.clip(dep / 0.15, 0.0, 1.0)) ** 2 * np.clip(_vnoise(x, z, 0.6, 3.0) * 1.6 - 0.3, 0.0, 1.0)
+        under = under + (0.75 * fo)[:, None] * light
+        F = F * (1.0 - 0.7 * fo[:, None])
+    return under * (1.0 - F) + sky * F + glint[:, None] * np.asarray(sun)[None] * F
 
 
 def _vnoise(x, z, scale, seed=0.0):
@@ -713,6 +901,82 @@ def _weather(P, N, alb, pbr, surf, snow_line, snow_amount, wetness, wm=None, ny_
                 wet_out[so] = np.maximum(w_ * (ny_w > 0.95), pud)
         alb[so] = a_
         pbr["roughness"][so] = r_
+
+
+def _any_in_view(geo, soup, prims, cam):
+    """Whether any triangle of the given prims (bool per prim) can be on screen: its projected box overlaps the
+    frame, or it reaches behind the eye (a sea quad round the camera)."""
+    tri = soup[0][prims[soup[1]]]
+    if not len(tri):
+        return False
+    from . import render as R
+    from .core import POINT as _PT
+    used = np.unique(tri)
+    sx, sy, z = R.project(cam, np.asarray(geo.get(_PT, "P"), np.float64)[used])
+    at = np.searchsorted(used, tri)
+    sx, sy, z = sx[at], sy[at], z[at]
+    W, H = cam["xres"], cam["yres"]
+    front = (z > 0).all(1)
+    on = (sx.max(1) >= 0) & (sx.min(1) <= W) & (sy.max(1) >= 0) & (sy.min(1) <= H)
+    return bool(((front & on) | ((z > 0).any(1) & ~front)).any())
+
+
+def _water_prims(geo, wpat, mattr):
+    """bool per prim: the faces whose material the textures' water line names (wildcards), or None."""
+    if not wpat or geo is None or geo.nprims == 0:
+        return None
+    import fnmatch as _fn
+    from .core import PRIM as _PRW
+    ma_ = geo.get(_PRW, mattr)
+    if ma_ is None:
+        return None
+    nm_, pm_ = np.unique(np.asarray(ma_).reshape(geo.nprims, -1)[:, 0].astype(str), return_inverse=True)
+    ok_ = np.array([any(_fn.fnmatchcase(n_, p_) for p_ in wpat) for n_ in nm_], bool)
+    return ok_[pm_] if ok_.any() else None
+
+
+def _cutout_depth(depth, meta, geo, soup, atest, dev=None):
+    """The sun's depth map (skylight.depth_map: orthographic along -d, row 0 at the bottom, depth = radius - (p - c).d)
+    with the cut-out faces of soup drawn in through their alpha test: the rasterizer, from an orthographic camera
+    that sees exactly the map's square (pixel centres on the map's texel centres), set back so nothing in the sphere
+    is behind it."""
+    from . import render as R
+    if not len(soup[0]):
+        return depth
+    res, rad = int(meta["res"]), float(meta["radius"])
+    d = np.asarray(meta["d"], np.float64)
+    rr, uu = np.asarray(meta["r"], np.float64), np.asarray(meta["u"], np.float64)
+    tx = 2.0 * rad / res                                       # a texel, in world units
+    # only the texels the cards cover: the camera frames that rectangle of the map (its frame buffers are its size,
+    # not the whole 4096² map's)
+    from .core import POINT as _PT
+    Q = np.asarray(geo.get(_PT, "P"), np.float64)[np.unique(soup[0])] - np.asarray(meta["c"], np.float64)
+    px, py = Q @ rr / tx + res * 0.5, Q @ uu / tx + res * 0.5
+    del Q
+    x0, x1 = max(int(np.floor(px.min())) - 1, 0), min(int(np.ceil(px.max())) + 1, res)
+    y0, y1 = max(int(np.floor(py.min())) - 1, 0), min(int(np.ceil(py.max())) + 1, res)
+    if x1 <= x0 or y1 <= y0:
+        return depth
+    w_ = x1 - x0
+    back = 4.0 * rad
+    out = None
+    band = max(1, (1 << 21) // w_)                             # in bands of rows: a few MB of frame buffers each
+    for b0 in range(y0, y1, band):
+        h_ = min(band, y1 - b0)
+        ctr = (np.asarray(meta["c"], np.float64) + rr * ((x0 + 0.5 * w_ - 0.5 * res) * tx)
+               + uu * ((b0 + 0.5 * h_ - 0.5 * res) * tx))
+        cam = {"projection": "orthographic", "eye": ctr + d * (rad + back), "right": rr, "up": uu, "forward": -d,
+               "fov": 45.0, "ortho_size": h_ * tx, "xres": w_, "yres": h_, "near": 1e-6, "far": 0.0}
+        r_ = R.rasterize(geo, cam, max_pairs=S.raster_pairs(dev), soup=soup, alpha=atest, device=dev)
+        on = r_["hit"] >= 0
+        if on.any():
+            if out is None:
+                out = np.array(depth, np.float32, copy=True)  # (a cached map is read-only)
+            sub = out[b0:b0 + h_, x0:x1]
+            sub[on] = np.minimum(sub[on], r_["z"][on].astype(np.float32) - np.float32(back))
+        del r_, on
+    _trim()
+    return depth if out is None else out
 
 
 def _point_lights(lights, P, N, valid, eye, fwd, rgt, up, th, aspect, rng):

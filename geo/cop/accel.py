@@ -51,7 +51,6 @@ errors out on the spot or fails to match.
 """
 from __future__ import annotations
 
-import math
 
 import numpy as np
 

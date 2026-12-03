@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, CLASSES, is_string
+from .core import Geometry, POINT, CLASSES, is_string
 from . import ops as _ops
 from . import channel as _ch
 

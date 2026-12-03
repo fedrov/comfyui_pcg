@@ -33,8 +33,7 @@ import fnmatch
 
 import numpy as np
 
-from .core import (Geometry, POINT, VERTEX, PRIM, DETAIL, CLASSES, is_string,
-                   freeze)
+from .core import (Geometry, POINT, VERTEX, DETAIL, CLASSES, is_string)
 from .groups import resolve
 from .ops import match_names, _gather_blocks
 

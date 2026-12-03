@@ -13,8 +13,8 @@ import math
 import numpy as np
 
 from .core import CopImage
-from .pattern import _base, rnd, _pix, render_text, _stamp_max
-from .pixel import getn, put, names_of, _vec
+from .pattern import rnd, _pix, render_text, _stamp_max
+from .pixel import getn, put, _vec
 from ..core import POINT as POINT_
 
 LIGHT_TYPES = ("directional", "point")

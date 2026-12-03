@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import POINT, PRIM, Geometry
+from .core import POINT, Geometry
 from . import vdb as _v
 
 ANALYSIS_OPS = ("gradient", "curvature", "laplacian", "closestpoint", "divergence", "curl",

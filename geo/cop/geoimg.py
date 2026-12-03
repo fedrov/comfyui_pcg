@@ -16,7 +16,7 @@ import numpy as np
 from .core import CopImage, check_res
 from .pattern import _base, rnd
 from .pixel import getn, put, _vec
-from .stamp import frame, to_uv, from_uv, PLANES, MAPPINGS
+from .stamp import frame, to_uv, from_uv, PLANES
 from ..core import Geometry, POINT
 
 # The first two modes are the plugin's originals; the last five are Houdini Layer to Points' Method (All Pixel is the pixels mode

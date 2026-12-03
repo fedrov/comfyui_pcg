@@ -813,7 +813,6 @@ def rasterize_particles(dest, points, point_group="", filt="gaussian", coverage_
         out.append(_v.from_grid(avg[..., 0] if avg.shape[-1] == 1 else avg[..., :3], origin, cell,
                                 _v.CLASS_NONE, n, False))
     if dest is not None and _v.volume_prims(dest):
-        from .ops import delete_prims
         g = dest.copy()
         for o in out:
             nm = _v.name_of(o, 0)

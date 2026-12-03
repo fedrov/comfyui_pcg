@@ -2,7 +2,7 @@
 
 Runs the same small modelling chain six times with a different random seed each pass and gathers the results: six different stones from one graph. The loop's iteration number is wired into the Seed inputs, which is how the larger example workflows build their rock libraries.
 
-![Six stones produced by one For-Each loop](images/tutorial_04_foreach_variations.png)
+![Six stones produced by one For-Each loop](images/tutorial_04_foreach_variations.webp)
 
 ## Load it
 

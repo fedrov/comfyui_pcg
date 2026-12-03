@@ -186,3 +186,12 @@ def _group(hint="Empty = all; accepts group names / indices / 0-10:2 / @P.y > 0"
     # is_group lets the frontend recognise this as a group input; the context menu lists the groups actually present upstream
     return ("STRING", {"default": "", "multiline": False, "tooltip": hint,
                        "is_group": True})
+
+
+def output_dir():
+    """ComfyUI's output directory; outside ComfyUI (tests) it is output/ under the current directory."""
+    try:
+        import folder_paths
+        return folder_paths.get_output_directory()
+    except Exception:
+        return os.path.abspath("output")

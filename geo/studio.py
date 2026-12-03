@@ -82,6 +82,9 @@ TEX_SLOTS = ("basecolor", "normal", "orm", "ao", "roughness", "metallic",
              "basecolor_tint", "uv_blend", "uv_blend_weights",
              # alpha_shadow = material names (wildcards) whose cut-out faces still cast shadows, whole (leaf cards)
              "alpha_shadow",
+             # alpha_shadow_cutout = material names (wildcards) whose cut-out faces cast their shadows cut out too
+             # (grass cards: the blades' shadows, not the card's), the Outdoor look
+             "alpha_shadow_cutout",
              # water = material names (wildcards) shaded as a water surface by the Outdoor look (sky reflection,
              # ripples, sun glint)
              "water")
@@ -90,7 +93,7 @@ _PBR_SLOTS = ("orm", "roughness", "metallic")
 # terrain layers (an engine's landscape material): layerN = a tiled colour, layerN_normal / _rough / _height its other
 # maps, layerN_size metres per tile; layer_weights the masks (channels of the named layers, in order: one per layer),
 # layer_blend the height-blend depth, layer_macro a colour multiplier on the uv (macro variation)
-_LAYER_SLOT = re.compile(r"layer(\d+(_normal|_rough|_height|_size)?|_weights|_blend|_macro|_antitile)")
+_LAYER_SLOT = re.compile(r"layer(\d+(_normal|_rough|_height|_size)?|_weights|_blend|_macro|_antitile|_parallax)")
 _DETAIL_BLOCK = 1 << 20          # pixels per block of detail mapping
 _UV_SEAM = 0.05                  # a uv jump between neighbouring pixels larger than this is a seam, not a footprint
 _ANISO = 8.0                     # anisotropic texture filtering: the most texels one pixel's footprint is stretched over
@@ -116,7 +119,8 @@ def parse_textures(text):
     frame (alpha to coverage) instead of a stair-stepped one. Cut-out faces cast no sun or sky shadow; a face with the prim attribute shadow_only = 1 casts shadows
     but is not seen (a stand-in shadow caster for cut-out cards). alpha_shadow = material names (wildcards: 'M_Leaf*')
     lets those cut-out faces cast shadows after all, as whole faces (a tree's leaf cards shade the ground and each
-    other; the shadow is not cut out).
+    other; the shadow is not cut out). alpha_shadow_cutout = material names (the Outdoor look) cast their shadows
+    through the same cutout: a grass card shades the ground blade by blade instead of as a whole quad.
 
     basecolor_tint = 1 multiplies the base colour texture by the colour attribute (Cd): one impostor atlas, a tint
     per instance; instead of 1, material names (wildcards: 'imp_*') limit it to those materials. uv_blend =
@@ -142,8 +146,10 @@ def parse_textures(text):
     four). layer_blend = depth blends by height (the stones of the gravel show through the grass at a seam instead of
     a soft fade; 0 = by weight). layer_macro = '@name' multiplies the layered colour (macro variation: wet ground,
     sun-bleached spurs). layer_antitile = 0..1 mixes in a second sample of each map, 3.7 times larger and turned 37
-    degrees (colour, roughness, height), so the repeat does not line up across a mountainside. Where the weights sum
-    below 1 the base colour shows.
+    degrees (colour, roughness, height), so the repeat does not line up across a mountainside. layer_parallax = metres
+    (the Outdoor look): each layer's maps are read where the view ray meets its height (layerN_height 0..1 spans that
+    many metres around its middle), so stones and setts stand up from the ground at a grazing view instead of lying
+    painted on it; 0 = off. Where the weights sum below 1 the base colour shows.
     """
     out = {}
     for line in str(text or "").splitlines():
@@ -156,7 +162,7 @@ def parse_textures(text):
         if (k.lower() not in TEX_SLOTS and not _LAYER_SLOT.fullmatch(k.lower())) or not v:
             raise ValueError(f"Textures: slot must be one of {TEX_SLOTS} or layer1.. / layer1_normal .. / "
                              f"layer_weights / layer_blend / layer_macro with a path, got {line!r}")
-        if k.lower() in ("detail_tiling", "detail_triplanar", "layer_blend", "layer_antitile", "alpha_cutoff", "alpha_coverage") or re.fullmatch(r"layer\d+_(size|triplanar)",
+        if k.lower() in ("detail_tiling", "detail_triplanar", "layer_blend", "layer_antitile", "layer_parallax", "alpha_cutoff", "alpha_coverage") or re.fullmatch(r"layer\d+_(size|triplanar)",
                                                                                             k.lower()):
             try:
                 float(v)
@@ -719,7 +725,9 @@ def _cop_texture(cop, layer, slot):
             a = np.concatenate([a, np.zeros(a.shape[:2] + (3 - a.shape[2],), np.float32)], -1)
     else:
         a = get(layer)
-        if slot in ("ao", "roughness", "metallic"):
+        if slot in ("ao", "roughness", "metallic") or re.fullmatch(r"layer\d+_(height|rough)", slot):
+            # one channel stays one (a terrain layer's height and roughness are read as such: as three copies, a
+            # fifteen-layer library at 1024² held a gigabyte of repeats)
             return np.ascontiguousarray(a[..., :1])
         if slot == "detail_weights":                   # up to four weights, channel by channel
             return np.ascontiguousarray(a[..., :4])
@@ -825,6 +833,22 @@ def alpha_shadow_cut(geo, tex, acut, mattr="material"):
     uniq, inv = np.unique(names, return_inverse=True)
     keep = np.array([any(fnmatch.fnmatchcase(u, p_) for p_ in pats) for u in uniq], bool)
     return acut & ~keep[inv]
+
+
+def alpha_shadow_cutout(geo, tex, acut, mattr="material"):
+    """The cut-out faces (acut) whose material alpha_shadow_cutout names (bool per prim), or None: they cast their
+    shadows through the alpha test (outdoor._cutout_depth)."""
+    if acut is None or not tex or not tex.get("alpha_shadow_cutout"):
+        return None
+    import fnmatch
+    a = geo.get(PRIM, mattr)
+    if a is None or not is_string(a):
+        return None
+    names = np.asarray(a)[:, 0].astype(str)
+    pats = str(tex["alpha_shadow_cutout"]).split()
+    uniq, inv = np.unique(names, return_inverse=True)
+    on = acut & np.array([any(fnmatch.fnmatchcase(u, p_) for p_ in pats) for u in uniq], bool)[inv]
+    return on if on.any() else None
 
 
 def alpha_tester(geo, tex, root=None, mattr="material", uvattr="uv", cops=(), report=None):
@@ -963,7 +987,7 @@ def _uv_blend_sets(geo, tex, uvattr):
 
 
 def _apply_textures(geo, rast, alb, N, m, tex, root, mattr, uvattr, report, cop=None, pbr=None, cop_detail=None,
-                    P=None, cop_splat=None, rate=1):
+                    P=None, cop_splat=None, rate=1, eye=None):
     """
     rate: the supersampling factor. A rate x rate block of the supersampled frame that one material covers entirely is
     one output pixel: its textures are read once, at the block's corner with the block's footprint (the mip a single
@@ -1170,7 +1194,8 @@ def _apply_textures(geo, rast, alb, N, m, tex, root, mattr, uvattr, report, cop=
         for slot, pattern in tex.items():
             if slot in _DETAIL_SLOTS or slot.startswith("layer") or slot in ("alpha", "alpha_cutoff", "alpha_coverage"):
                 continue
-            if slot in ("basecolor_tint", "uv_blend", "uv_blend_weights", "alpha_shadow", "water"):
+            if slot in ("basecolor_tint", "uv_blend", "uv_blend_weights", "alpha_shadow", "alpha_shadow_cutout",
+                        "water"):
                 continue
             ch = fetch(pattern, slot, mat)
             if ch is None:
@@ -1228,8 +1253,12 @@ def _apply_textures(geo, rast, alb, N, m, tex, root, mattr, uvattr, report, cop=
                 for b0 in range(0, len(on_), _DETAIL_BLOCK):
                     sb = np.zeros_like(sel)
                     sb[on_[b0:b0 + _DETAIL_BLOCK]] = True
-                    _apply_layers(tex, layers, wch, fetch, mat, sb, (idx[0][sb], idx[1][sb]), uv, du, alb, N, pbr,
-                                  tri1)
+                    tg_ = (idx[0][sb], idx[1][sb])
+                    view_ = None
+                    if eye is not None and P is not None and float(tex.get("layer_parallax", "0") or 0) > 0:
+                        view_ = np.asarray(eye, np.float64)[None] - P[tg_].astype(np.float64)
+                        view_ /= np.maximum(np.linalg.norm(view_, axis=1, keepdims=True), 1e-12)
+                    _apply_layers(tex, layers, wch, fetch, mat, sb, tg_, uv, du, alb, N, pbr, tri1, view_)
     if copy_ is not None and len(copy_[0][0]):              # the block's read to the rest of the block
         dst, src = copy_
         alb[dst] = alb[src]
@@ -1350,8 +1379,9 @@ def _apply_detail(tex, fetch, frame_of, mi, mat, sel, tgt, uv, du, alb, N, tri=N
     N[tgt] = nw / np.maximum(np.linalg.norm(nw, axis=-1, keepdims=True), 1e-12)
 
 
-def _apply_layers(tex, layers, wch, fetch, mat, sel, tgt, uv, du, alb, N, pbr, tri1):
-    """Terrain layers on one block of a material's pixels: see parse_textures."""
+def _apply_layers(tex, layers, wch, fetch, mat, sel, tgt, uv, du, alb, N, pbr, tri1, view=None):
+    """Terrain layers on one block of a material's pixels: see parse_textures. view: (n, 3) unit vectors from the
+    pixels to the eye, for layer_parallax (the maps read where the view ray meets the layer's height)."""
     w = np.clip(sample_mip(wch, uv[sel], du[sel] * max(wch[0].shape[:2])) / 255.0, 0.0, 1.0)   # 8-bit chain
     n = len(w)
     at_sel = np.cumsum(sel) - 1
@@ -1367,11 +1397,24 @@ def _apply_layers(tex, layers, wch, fetch, mat, sel, tgt, uv, du, alb, N, pbr, t
 
     anti = float(tex.get("layer_antitile", "0") or 0)
     ca_, sa_ = np.cos(0.6458), np.sin(0.6458)           # 37 degrees
+    plx = float(tex.get("layer_parallax", "0") or 0) if view is not None else 0.0
 
-    def sample(chain, rows, size):
+    def shifted(uvq, rows, m_, U, V, hgt):
+        """Parallax: the plane coordinates where the view ray meets the layer's surface (hgt 0..1 around its middle
+        0.5, layer_parallax metres for the full range): along the view's share in the plane over its share across
+        it (at most 2x: a single step at a grazing view smears the relief toward the eye)."""
+        if hgt is None or plx <= 0:
+            return uvq
+        v_ = view[rows[m_]]
+        Np = np.cross(U, V)
+        den = np.maximum(np.abs(v_ @ Np), 0.5)
+        d = (hgt[m_] - 0.5) * plx / den
+        return uvq + np.stack([(v_ @ U) * d, (v_ @ V) * d], -1)
+
+    def sample(chain, rows, size, hgt=None):
         """World-projected sample of a layer map at the pixels rows (indices in this block): -> (len(rows), C).
         With layer_antitile a second sample, 3.7 times larger and turned 37 degrees, is mixed in: the repeat of the
-        tile then no longer lines up into a grid across a mountainside."""
+        tile then no longer lines up into a grid across a mountainside. hgt: the layer's height there (parallax)."""
         out = np.zeros((len(rows), chain[0].shape[2]))
         res = max(chain[0].shape[:2])
         for slot_, uvp, fpp, wp, U, V in planes:
@@ -1379,15 +1422,16 @@ def _apply_layers(tex, layers, wch, fetch, mat, sel, tgt, uv, du, alb, N, pbr, t
             m_ = j >= 0
             if m_.any():
                 jj = j[m_]
-                v_ = sample_mip(chain, uvp[jj] / size, fpp[jj] / size * res)
+                uq = shifted(uvp[jj], rows, m_, U, V, hgt)
+                v_ = sample_mip(chain, uq / size, fpp[jj] / size * res)
                 if anti > 0:
-                    q = uvp[jj] / (3.7 * size)
+                    q = uq / (3.7 * size)
                     q = np.stack([q[:, 0] * ca_ - q[:, 1] * sa_, q[:, 0] * sa_ + q[:, 1] * ca_], -1) + 0.37
                     v_ = v_ * (1 - anti) + anti * sample_mip(chain, q, fpp[jj] / (3.7 * size) * res)
                 out[m_] += wp[jj, None] * v_
         return out
 
-    def tilt(chain, rows, size):
+    def tilt(chain, rows, size, hgt=None):
         """The layer's normal map as a world-space tilt (x along each plane's u, y along its v, over z)."""
         out = np.zeros((len(rows), 3))
         res = max(chain[0].shape[:2])
@@ -1396,7 +1440,8 @@ def _apply_layers(tex, layers, wch, fetch, mat, sel, tgt, uv, du, alb, N, pbr, t
             m_ = j >= 0
             if m_.any():
                 jj = j[m_]
-                d = sample_mip(chain, uvp[jj] / size, fpp[jj] / size * res) * 2.0 - 1.0
+                uq = shifted(uvp[jj], rows, m_, U, V, hgt)
+                d = sample_mip(chain, uq / size, fpp[jj] / size * res) * 2.0 - 1.0
                 out[m_] += wp[jj, None] * (d[:, 0:1] * U + d[:, 1:2] * V) / np.maximum(d[:, 2:3], 0.2)
         return out
 
@@ -1408,14 +1453,17 @@ def _apply_layers(tex, layers, wch, fetch, mat, sel, tgt, uv, du, alb, N, pbr, t
     # blend weights: by weight, or by height (the higher layer wins near a seam, over a band of layer_blend)
     b = {k: w[rows[k], i] for k, i in use}
     depth = float(tex.get("layer_blend", "0") or 0)
-    if depth > 0:
-        score = np.full((n, len(use)), -np.inf)
-        for c_, (k, i) in enumerate(use):
-            h = np.full(len(rows[k]), 0.5)
+    hts = {}                                            # each layer's height at its pixels (blend and parallax)
+    if depth > 0 or plx > 0:
+        for k, i in use:
             if f"layer{k}_height" in tex:
                 ch = fetch(tex[f"layer{k}_height"], f"layer{k}_height", mat)
                 if ch is not None:
-                    h = sample(ch, rows[k], sizes[k])[:, 0]
+                    hts[k] = sample(ch, rows[k], sizes[k])[:, 0]
+    if depth > 0:
+        score = np.full((n, len(use)), -np.inf)
+        for c_, (k, i) in enumerate(use):
+            h = hts.get(k, np.full(len(rows[k]), 0.5))
             score[rows[k], c_] = b[k] + h
         top = score.max(1)
         tot = np.zeros(n)
@@ -1435,17 +1483,18 @@ def _apply_layers(tex, layers, wch, fetch, mat, sel, tgt, uv, du, alb, N, pbr, t
         r_, bk = rows[k], b[k]
         bsum[r_] += bk
         ch = fetch(tex[f"layer{k}"], f"layer{k}", mat)
+        hk = hts.get(k) if plx > 0 else None
         if ch is not None:
-            col[r_] += bk[:, None] * sample(ch, r_, sizes[k])[:, :3]
+            col[r_] += bk[:, None] * sample(ch, r_, sizes[k], hk)[:, :3]
         if f"layer{k}_rough" in tex:
             ch = fetch(tex[f"layer{k}_rough"], f"layer{k}_rough", mat)
             if ch is not None:
-                rough[r_] += bk * sample(ch, r_, sizes[k])[:, 0]
+                rough[r_] += bk * sample(ch, r_, sizes[k], hk)[:, 0]
                 rw[r_] += bk
         if f"layer{k}_normal" in tex:
             ch = fetch(tex[f"layer{k}_normal"], f"layer{k}_normal", mat)
             if ch is not None:
-                pert[r_] += bk[:, None] * tilt(ch, r_, sizes[k])
+                pert[r_] += bk[:, None] * tilt(ch, r_, sizes[k], hk)
     bsum = np.clip(bsum, 0.0, 1.0)
     if "layer_macro" in tex:
         mch = fetch(tex["layer_macro"], "layer_macro", mat)

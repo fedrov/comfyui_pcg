@@ -56,7 +56,7 @@ import re
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, CLASSES, is_string
+from .core import Geometry, POINT, CLASSES, is_string
 from .groups import resolve
 from . import ramp as _ramp
 from . import attribnoise as _an

@@ -19,14 +19,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/examples/images/pcg_prod_modular_city.png" alt="模块化城市" width="49%">
-  <img src="docs/examples/images/pcg_prod_world_tiles.png" alt="开放世界地形分块" width="49%">
+  <img src="docs/examples/images/pcg_prod_modular_city.webp" alt="模块化城市" width="49%">
+  <img src="docs/examples/images/pcg_prod_world_tiles.webp" alt="开放世界地形分块" width="49%">
 </p>
 <p align="center">
-  <img src="docs/examples/images/pcg_prod_rock_assets.png" alt="岩石资产" width="98%">
+  <img src="docs/examples/images/pcg_prod_rock_assets.webp" alt="岩石资产" width="98%">
 </p>
 <p align="center">
-  <img src="docs/examples/images/pcg_prod_material_library.png" alt="十四种程序化 PBR 材质" width="98%">
+  <img src="docs/examples/images/pcg_prod_material_library.webp" alt="十四种程序化 PBR 材质" width="98%">
 </p>
 <p align="center"><sub>全部由示例工作流在 ComfyUI 里生成，不需要任何源文件：模块化城市套件、4 × 4 地形分块、
 可直接进引擎的岩石（LOD、烘焙贴图、碰撞体）和 14 种 PBR 材质。</sub></p>

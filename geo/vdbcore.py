@@ -41,7 +41,7 @@ import fnmatch
 
 import numpy as np
 
-from .core import DETAIL, POINT, PRIM, Geometry
+from .core import POINT, PRIM, Geometry
 from . import vdb as _v
 
 ACTIVATE_OPS = ("union", "intersect", "subtract", "copy")
@@ -572,7 +572,6 @@ def visualize_tree(geo, group="", leaves="boxes", internal="none", voxels="none"
     wireframe boxes or points at their centres; active voxels as boxes or points. Each part gets a prim / point
     group (leaves, internal, voxels, bbox) and a Cd colour like Houdini (leaves light blue, internal green, voxels yellow).
     """
-    from .build import box as _box
     from .ops import merge
     parts = [geo] if keep else []
     for i in _v.select(geo, group):

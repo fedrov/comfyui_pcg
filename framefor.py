@@ -55,7 +55,7 @@ import numpy as np
 from .geo import Geometry, POINT, DETAIL, ops
 from .geo.cop.core import CopImage
 from .nodes_common import (GEO, COP, CAM, CAMSEQ, COPSEQ, GEOSEQ, CAT,
-                    _i, _f, _group)
+                    _i, _f)
 from .foreach import expand_body
 
 FRAME_BEGIN_CLASS = "PCG_ForEachFrameBegin"

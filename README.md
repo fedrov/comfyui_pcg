@@ -28,17 +28,21 @@
      most effective thing for this page: docs/images/demo.gif -->
 
 <p align="center">
-  <img src="docs/examples/images/pcg_prod_modular_city.png" alt="Modular city kit with the material library's textures" width="49%">
-  <img src="docs/examples/images/pcg_prod_world_tiles.png" alt="4 km open-world island tiles" width="49%">
+  <img src="docs/examples/images/pcg_prod_modular_city.webp" alt="Modular city kit with the material library's textures" width="49%">
+  <img src="docs/examples/images/pcg_prod_world_tiles.webp" alt="4 km open-world island tiles" width="49%">
 </p>
 <p align="center">
-  <img src="docs/examples/images/pcg_prod_rock_assets.png" alt="Rock assets: LOD0 with baked textures" width="98%">
+  <img src="docs/examples/images/pcg_prod_rock_assets.webp" alt="Rock assets: LOD0 with baked textures" width="98%">
 </p>
 <p align="center">
-  <img src="docs/examples/images/pcg_prod_material_library.png" alt="Fourteen procedural PBR materials" width="98%">
+  <img src="docs/examples/images/pcg_prod_material_library.webp" alt="Fourteen procedural PBR materials" width="98%">
+</p>
+<p align="center">
+  <img src="docs/examples/images/pcg_prod_material_showcase_path.webp" alt="2K materials as terrain layers at eye height" width="98%">
 </p>
 <p align="center"><sub>All generated in ComfyUI by the example workflows, no source files: a modular city kit, 4 × 4 terrain tiles,
-game-ready rocks (LODs, baked textures, collision) and a 14-material PBR library.</sub></p>
+game-ready rocks (LODs, baked textures, collision), a 14-material PBR library and 2K ground, rock and wall materials
+shaded as terrain layers (height blending, detail normals, parallax).</sub></p>
 
 ## Why
 

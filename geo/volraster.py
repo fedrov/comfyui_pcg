@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, PRIM, is_string
+from .core import POINT, PRIM, is_string
 from .groups import resolve
 from .volume import make_volume
 

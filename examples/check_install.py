@@ -5,7 +5,6 @@ prints the status of every dependency and every module item by item, so a broken
 """
 import os
 import sys
-import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

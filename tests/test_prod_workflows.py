@@ -54,6 +54,11 @@ for _c in (_R, os.path.dirname(_R), os.path.dirname(os.path.dirname(_R)),
         break
 sys.path.insert(0, _R)
 import fakecomfy                                        # noqa: F401,E402
+os.environ["PCG_OUTDOOR_CACHE"] = "1"                 # the shots of one camera reuse its surfaces (as in ComfyUI)
+# one slot here: the open world's frames are large and its shots come one camera at a time (two would hold the
+# valley's buffers through the road's, over the test machine's memory); the city's two cameras alternate
+if os.environ.get("PCG_PROD_SECTIONS"):                  # (a section's own process: the parent sets none)
+    os.environ.setdefault("PCG_OUTDOOR_CACHE_SLOTS", "1" if "terrain" in os.environ["PCG_PROD_SECTIONS"] else "2")
 import numpy as np                                      # noqa: E402
 
 from comfyui_pcg.geo import build, ops                  # noqa: E402
@@ -200,6 +205,12 @@ class _Img:
 
     def run(self, images, filename_prefix=None):
         IMGS.append((filename_prefix, tuple(getattr(images, "shape", ()))))   # the shape only: the images themselves stayed for the whole run
+        dump_ = os.environ.get("PCG_PROD_IMAGES")          # a folder: each preview also written there (the docs' pictures)
+        if dump_ and getattr(images, "shape", None) is not None and len(images.shape) == 4:
+            from PIL import Image as _PI
+            os.makedirs(dump_, exist_ok=True)
+            a_ = (np.asarray(images[0], np.float32) * 255 + 0.5).clip(0, 255).astype(np.uint8)
+            _PI.fromarray(a_).save(os.path.join(dump_, f"{len(IMGS):03d}_{str(filename_prefix or 'preview').replace('/', '_')}.png"))
         return ()
 
 
@@ -373,6 +384,15 @@ else:
     else:
         print("=== production sections: " + ",".join(SECTIONS), flush=True)
         if "terrain" in SECTIONS:
+            # the layer library at 1024² (the shipped workflow) needs about 8 GB for the whole run; on a smaller
+            # machine it is checked at 512² (PCG_PROD_LAYER_RES sets it either way): the same graph, a quarter of the
+            # library's memory
+            try:
+                _memgb = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2 ** 30
+            except (ValueError, OSError, AttributeError):
+                _memgb = 0.0
+            MW.LAYER_RES = int(os.environ.get("PCG_PROD_LAYER_RES") or (MW.LAYER_RES if _memgb >= 12 else 512))
+            print(f"  (layer library at {MW.LAYER_RES}²)")
             # ═══════════════════════════════════════════════ 4. Open-world terrain tiles (run first)
             # runs first, while the process is small: its peak (the 4096² texture chain, then the preview renders) is the
             # highest of the four, and what the other pipelines leave behind would push it over 6 GB
@@ -530,11 +550,11 @@ else:
                     """near-white, unsaturated pixels on the mountains (the band below the sky)"""
                     b_ = a_[int(a_.shape[0] * 0.3):int(a_.shape[0] * 0.75)]
                     return float(((b_.min(-1) > 0.6) & (b_.max(-1) - b_.min(-1) < 0.12)).mean())
-                check(f"variants saved at 1280 x 720 ({sv3}); dusk: the ground darker (median {gnd(dsk_):.2f} vs day {gnd(day_):.2f}) "
+                check(f"variants saved at the day shots' 1600 x 900 ({sv3}); dusk: the ground darker (median {gnd(dsk_):.2f} vs day {gnd(day_):.2f}) "
                       f"with {warm} warm, bright pixels (lamps, windows; day {warm_day}); rain: a greyer sky (saturation "
                       f"{sat(rn_):.3f} vs {sat(day_):.3f}); snow: white on the mountains ({snow(snw_):.1%} of them, "
                       f"{snow(val_):.1%} without snow)",
-                      all(v_ == (1, 720, 1280, 3) for v_ in sv3.values()) and gnd(dsk_) < 0.7 * gnd(day_)
+                      all(v_ == (1, 900, 1600, 3) for v_ in sv3.values()) and gnd(dsk_) < 0.7 * gnd(day_)
                       and warm >= 10 and warm > 5 * warm_day and sat(rn_) < 0.7 * sat(day_)
                       and snow(snw_) > 0.05 and snow(snw_) > 4 * snow(val_))
             else:
@@ -1374,9 +1394,9 @@ else:
             def wrap_jump(a):
                 return max(np.abs(a[:, 0] - a[:, -1]).mean() / max(np.abs(np.diff(a, axis=1)).mean(), 1e-9),
                            np.abs(a[0] - a[-1]).mean() / max(np.abs(np.diff(a, axis=0)).mean(), 1e-9))
-            check(f"layer library: {len(names)} materials x 4 maps, 512², seamless when tiled (the wrapped jump within 2x a "
+            check(f"layer library: {len(names)} materials x 4 maps, {MW.LAYER_RES}², seamless when tiled (the wrapped jump within 2x a "
                   "neighbour step), heights spanning 0..1, colour and relief in each",
-                  all(os.path.exists(os.path.join(LD, f)) for f in lfiles) and all(c.shape[:2] == (512, 512) for c in col)
+                  all(os.path.exists(os.path.join(LD, f)) for f in lfiles) and all(c.shape[:2] == (MW.LAYER_RES, MW.LAYER_RES) for c in col)
                   and all(wrap_jump(c) < 2.0 for c in col) and all(h.min() < 0.05 and h.max() > 0.95 for h in hts)
                   and all(c.std() > 0.02 for c in col) and all(np.linalg.norm(n_, axis=-1).mean() > 0.02 for n_ in nrm_),
                   [round(float(wrap_jump(c)), 2) for c in col])
@@ -1546,6 +1566,57 @@ else:
             check("  AO mostly bright, roughness in a sensible range (glass apart: it is meant to be near 0)",
                   all(orm[m][..., 0].mean() > 150 and (m == "M_Glass" or 40 < orm[m][..., 1].mean() < 250) for m in mats),
                   [(int(orm[m][..., 0].mean()), int(orm[m][..., 1].mean())) for m in mats])
+
+            # ═══════════════════════════════════════════════ 1b. Material showcase (2K ground / rock / wall materials)
+            sec("Material showcase")
+            res = api = None
+            gc.collect()
+            views_ = ("Eye height, along the path", "Same, parallax off", "Three-quarter, from above",
+                      "Spheres: studio, PBR")
+            cap_ = {t_: (lambda o_: np.asarray(o_[0][0], np.float32).copy()) for t_ in views_}
+            api, res, pr, dt = run("pcg_prod_material_showcase", CWD, release=True, capture=cap_)
+            check(f"runs ({len(api)} nodes, {dt:.1f} s), UI self-check clean, four images",
+                  not pr and all(t_ in cap_["got"] for t_ in views_), pr[:2])
+            SD = os.path.join(OUT, "pcg/showcase")
+            sfiles = {(n_, k_): os.path.join(SD, f"T_{n_}_{k_}.png") for n_, _, _ in MW.SHOWCASE
+                      for k_ in ("BaseColor", "Normal_GL", "ORM", "Height")}
+            check(f"{len(MW.SHOWCASE)} materials x 4 maps written, {MW.SHOWCASE_RES}²",
+                  all(os.path.exists(f_) and img(f_).shape[:2] == (MW.SHOWCASE_RES, MW.SHOWCASE_RES)
+                      for f_ in sfiles.values()))
+            sr_ = {n_: max(seam_ratio(img(sfiles[(n_, k_)])) for k_ in ("BaseColor", "Height", "ORM"))
+                   for n_, _, _ in MW.SHOWCASE}
+            check("  seamless on all four edges (the wrapped jump within 2x a neighbour step)",
+                  all(r_ < 2.0 for r_ in sr_.values()), {k_: round(float(v_), 2) for k_, v_ in sr_.items()})
+            bc_ = img(sfiles[("Rock", "BaseColor")])
+            check("  negative control: the rock cropped to 70% has a seam", seam_ratio(bc_[:, :int(0.7 * len(bc_))]) > 3.0,
+                  round(seam_ratio(bc_[:, :int(0.7 * len(bc_))]), 2))
+            hs_ = {n_: img(sfiles[(n_, "Height")]).astype(np.float64) for n_, _, _ in MW.SHOWCASE}
+            nm_ = {n_: img(sfiles[(n_, "Normal_GL")]).astype(np.float64) / 255 * 2 - 1 for n_, _, _ in MW.SHOWCASE}
+            check("  heights span the 16-bit range; the normals are unit length, facing out, and not flat",
+                  all(h_.min() < 1000 and h_.max() > 64000 for h_ in hs_.values())
+                  and all(abs(np.linalg.norm(v_, axis=-1).mean() - 1) < 0.03 and (v_[..., 2] > 0).mean() > 0.99
+                          and v_[..., :2].std() > 0.05 for v_ in nm_.values()),
+                  {n_: round(float(v_[..., :2].std()), 3) for n_, v_ in nm_.items()})
+            # detail where it counts: the share of the image's contrast in its finest octave (neighbouring pixels)
+            fine_ = {n_: float(np.abs(np.diff(img(sfiles[(n_, "BaseColor")])[..., :3].astype(np.float64), axis=1)).mean())
+                     for n_, _, _ in MW.SHOWCASE}
+            check("  fine detail at full resolution: neighbouring pixels differ (no smooth upscaled look)",
+                  all(v_ > 1.0 for v_ in fine_.values()), {k_: round(v_, 2) for k_, v_ in fine_.items()})
+            e_, f_ = cap_["got"][views_[0]], cap_["got"][views_[1]]
+            Hh_ = e_.shape[0]
+            low_ = np.abs(e_[int(Hh_ * 0.75):] - f_[int(Hh_ * 0.75):]).mean()
+            sky_ = np.abs(e_[:int(Hh_ * 0.15)] - f_[:int(Hh_ * 0.15)]).mean()
+            check("parallax: the path at the camera's feet differs from the same view with it off; the sky does not "
+                  "(negative control)", low_ > 0.01 and sky_ < 1e-4, (round(float(low_), 4), float(sky_)))
+            gl_ = e_[int(Hh_ * 0.6):].reshape(-1, 3)
+            check("  the ground is lit and textured: not flat (std of luminance), not burnt out",
+                  gl_.mean(1).std() > 0.04 and (gl_ > 0.98).mean() < 0.02,
+                  (round(float(gl_.mean(1).std()), 3), round(float((gl_ > 0.98).mean()), 4)))
+            del bc_, hs_, nm_, e_, f_, gl_
+            cap_.clear()
+            gc.collect()
+            from comfyui_pcg import memtrim as _mt2
+            _mt2.trim()
 
         if "city" in SECTIONS:
             # ═══════════════════════════════════════════════ 2. Modular buildings

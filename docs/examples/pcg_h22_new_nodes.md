@@ -2,11 +2,11 @@
 
 A tour of the nodes added to match Houdini 22, with one column per topic: an all-quad remesh, walkers running downhill on a surface, cloth draped by the PBD solver, a Gaussian splat cloud edited and rendered, accumulated ocean foam, rain on a pond, brush strokes on an image, and the bridge that brings masks and images from other node packs (segmentation, depth) into the COP chain.
 
-![Quad Remesh, Walk on Surface and the PBD cloth in the studio preview](images/pcg_h22_new_nodes.png)
+![Quad Remesh, Walk on Surface and the PBD cloth in the studio preview](images/pcg_h22_new_nodes.webp)
 
 | Splats Render, Ocean Foam, Pond, COP Paint, image x mask |
 |---|
-| ![The image previews](images/pcg_h22_new_nodes_maps.png) |
+| ![The image previews](images/pcg_h22_new_nodes_maps.webp) |
 
 ## Load it
 

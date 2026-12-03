@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, PRIM, DETAIL, is_string
+from .core import Geometry, POINT, PRIM, DETAIL
 from .ops import prim_normals, match_names
 from . import pieces as _pieces
 

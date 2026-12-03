@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM
+from .core import Geometry, VERTEX, PRIM
 from .groups import resolve, resolve_edges, edge_mask
 from .topology import topology, edge_angles
 from .ops import prim_normals

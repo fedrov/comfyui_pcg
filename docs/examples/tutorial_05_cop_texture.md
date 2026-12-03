@@ -4,7 +4,7 @@ Builds a small stone-tile texture with COP (image) nodes: a noise and a tile pat
 
 | Lit result | Normal map (`signed` export) | Height (`normalize` export) |
 |---|---|---|
-| ![Lit tiles](images/tutorial_05_cop_texture.png) | ![Normal map](images/tutorial_05_cop_texture_normal.png) | ![Height](images/tutorial_05_cop_texture_height.png) |
+| ![Lit tiles](images/tutorial_05_cop_texture.webp) | ![Normal map](images/tutorial_05_cop_texture_normal.webp) | ![Height](images/tutorial_05_cop_texture_height.webp) |
 
 ## Load it
 

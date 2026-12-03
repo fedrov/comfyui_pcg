@@ -2,7 +2,7 @@
 
 A set of fourteen tileable PBR materials, 1024 x 1024 and seamless on all four sides. **One texture covers 1 m x 1 m** (1024 px/m); the [modular city](pcg_prod_modular_city.md) kit also uses 1 UV = 1 m, so bricks, planks and seams come out at their real size. Heights are authored in metres, so the relief is real size too (a 7 mm mortar joint is 7 mm deep).
 
-![The materials in the studio preview](images/pcg_prod_material_library.png)
+![The materials in the studio preview](images/pcg_prod_material_library.webp)
 
 ## Load it
 

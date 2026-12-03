@@ -2,7 +2,7 @@
 
 A whole city block built only from face operations and groups, without a single hand-placed point: 81 lots with streets and sidewalks, buildings extruded by a per-lot height, setback towers on the tall ones, window grids, shopfronts, parapets, rooftop units, street trees and per-building colours.
 
-![The city block in the studio preview](images/pcg_sop_city_block.png)
+![The city block in the studio preview](images/pcg_sop_city_block.webp)
 
 ## Load it
 

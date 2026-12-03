@@ -37,9 +37,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, PRIM_POLY
+from .core import Geometry, POINT, VERTEX
 from .groups import resolve
-from .ops import prim_normals, euler_matrix, xform_matrix, XFORM_ORDERS, ROTATE_ORDERS
+from .ops import prim_normals, xform_matrix
 
 MODES = ("planar", "cylindrical", "spherical", "box", "face", "rows_columns",
          "toroidal", "plastic_wrap")

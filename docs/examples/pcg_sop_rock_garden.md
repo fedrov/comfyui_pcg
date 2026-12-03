@@ -2,7 +2,7 @@
 
 Pure procedural modelling and no model files: a library of eight different rocks built by a For-Each loop from a signed distance field, an eroded terrain with a small stream whose erosion masks colour it and place the rocks, weighted scattering of boulders and pebbles, per-variant copying, moss, and output as a preview image, a 3D viewport and a glb file.
 
-![The rock garden in the studio preview](images/pcg_sop_rock_garden.png)
+![The rock garden in the studio preview](images/pcg_sop_rock_garden.webp)
 
 ## Load it
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, is_string
+from .core import POINT, VERTEX, PRIM, is_string
 from .groups import resolve, resolve_edges
 from .ops import delete_prims, prim_normals
 from .topology import topology

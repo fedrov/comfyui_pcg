@@ -21,7 +21,6 @@ from __future__ import annotations
 import itertools
 import math
 
-import numpy as np
 
 from . import backend as bk
 from . import accel as AC

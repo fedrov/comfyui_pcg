@@ -23,7 +23,7 @@ import numpy as np
 
 from .core import CopImage
 from .pattern import _base, rnd
-from .pixel import getn, put, _vec
+from .pixel import getn, put
 from .filters import sample
 
 PLANES = ("xz", "xy", "zy")

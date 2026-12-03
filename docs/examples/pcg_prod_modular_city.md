@@ -2,17 +2,17 @@
 
 Modular buildings: first a kit of facade and roof pieces (each 4 m wide, one storey = 3.5 m), then rules that place the kit onto the facades and roofs of twelve buildings along two crossing streets. The deliverable is **the kit meshes plus an instance table**, not one merged building mesh. The preview dresses the block as a street scene (curbs and paving, road paint, lane trees with leaf cards, lamps, benches, bus shelters, traffic lights, parked cars, low-detail context blocks to the horizon), weathers the facades per building, and shoots it with two cameras in the *Outdoor* look, plus the aerial at dusk with the windows and lamps lit. A copy of the block is also written as a world that the [engine importers](../../engine/README.md) read.
 
-![The block from the south-west in afternoon light, Outdoor look](images/pcg_prod_modular_city.png)
+![The block from the south-west in afternoon light, Outdoor look](images/pcg_prod_modular_city.webp)
 
-![Eye level in the street](images/pcg_prod_modular_city_street.png)
+![Eye level in the street](images/pcg_prod_modular_city_street.webp)
 
-![Layout 1 (Seed 3): a generated block, the same streets and kit](images/pcg_prod_modular_city_layout1.png)
+![Layout 1 (Seed 3): a generated block, the same streets and kit](images/pcg_prod_modular_city_layout1.webp)
 
-![The same view at dusk: lit windows, the street lamps as point lights](images/pcg_prod_modular_city_dusk.png)
+![The same view at dusk: lit windows, the street lamps as point lights](images/pcg_prod_modular_city_dusk.webp)
 
-![In the rain: overcast, wet streets and roofs, the shops and lamps lit](images/pcg_prod_modular_city_rain.png)
+![In the rain: overcast, wet streets and roofs, the shops and lamps lit](images/pcg_prod_modular_city_rain.webp)
 
-![Under snow: the roofs, sidewalks and yards white](images/pcg_prod_modular_city_snow.png)
+![Under snow: the roofs, sidewalks and yards white](images/pcg_prod_modular_city_snow.webp)
 
 ## Load it
 
@@ -67,7 +67,7 @@ How the pieces are built: **[Box (PCG)](../reference/generate.md#pcg-box)** part
    - **secondary streets** (Layout 1): their cells as asphalt over the paving;
    - **trees by distance**, per camera: within 95 m of the aerial camera (70 m of the street one) the tree itself; beyond, an impostor card from **[Impostor Textures (PCG)](../reference/render.md#pcg-impostortextures)** (a hemi-octahedral atlas of the tree, 8 x 8 frames of 128²) facing the camera, its uv on the frames round the view direction and blended (`uv_blend`), over a blob that only casts the shadow, as in the open-world terrain workflow. so the renders take about as long as before with almost twice the leaves on the near trees;
    - **variation per instance**: the painted metal (window frames, railings, shop frames) one colour per building, each awning, shop sign and window box its own colour (Copy to Points carries `bld`; the facade Wrangle picks from small palettes);
-   - **traffic and people**: cars driving on the carriageways (right-hand traffic, about 1.6 m either side of the centre line, their lights on) beside the parked ones, and pedestrians on the sidewalks (simple figures, clothes in random colours);
+   - **traffic and people**: cars driving on the carriageways (right-hand traffic, about 1.6 m either side of the centre line, their lights on) beside the parked ones, and pedestrians on the sidewalks (figures of tubes and spheres -- tapered legs, a torso wider at the shoulders, sleeves, hands, an oval head with hair, shoes; the top, the trousers and the hair each in a colour per person; seven in ten of the walkers mid-stride, legs and arms swung from the hips and shoulders);
    - a **linear park** north and south of the plot (lawn and two loose rows of trees), where the paving between the plot and the context blocks was a bare plain.
 
    Two **[Camera (PCG)](../reference/render.md#pcg-camera)** nodes (*look_at*) frame the block from the south-west and an eye-level view down the street, and **[Geometry Preview (PCG)](../reference/output.md#pcg-previewimage)** renders both in the *Outdoor* look (perspective, a sky with clouds, soft sun shadows, the sky as an area light so the street is darker than the roofs and shaded walls pick up light bounced off the sunlit ground, aerial perspective; the aerial in afternoon light, the street with the sun down its length) with the material library's textures (`basecolor = pcg/materials/T_{material}_BaseColor.png`, `normal = pcg/materials/T_{material}_Normal_GL.png`, `orm = pcg/materials/T_{material}_ORM.png`, looked up by each face's `material`; a material whose files are missing keeps its colour). A dusk preview renders the aerial camera with the sun 4° below the horizon: the lit windows glow (`emit_attrib`), the shops nearly all lit and brighter, the shop signs, the lamp heads and the lights of a third of the cars glowing; every street lamp is a point light (*lights*, 4.8 m up and 1.2 m out over the road), and half the shop windows throw a weaker one onto the sidewalk. Two weather previews: **rain** (the street camera under a fully overcast sky, `wetness` 1 darkening the ground and roofs with sharper reflections and puddles on the flattest, the shops lit; `rain` 0.7: falling streaks hidden behind whatever is nearer, and the lights drawn out as streaks of reflection down the wet street) and **snow** (the aerial camera, `snow_line` 60 m below the ground (its ragged edge then lies under the city) and `snow_amount` 1, so snow settles on every surface that faces up). A last preview lines up the kit pieces in the *Studio* look.

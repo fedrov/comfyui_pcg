@@ -22,7 +22,7 @@ import re
 
 import numpy as np
 
-from .core import Geometry, POINT, PRIM
+from .core import Geometry
 
 PRIM_TYPES = ("polygon", "nurbs", "bezier")
 

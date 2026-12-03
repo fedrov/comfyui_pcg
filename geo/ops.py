@@ -5,8 +5,7 @@ import math
 
 import numpy as np
 
-from .core import (Geometry, POINT, VERTEX, PRIM, DETAIL, EDGE, CLASSES,
-                   PRIM_POLY, PRIM_PACKED, PRIM_NURBS_CURVE, PRIM_NURBS_SURF,
+from .core import (Geometry, POINT, VERTEX, PRIM, DETAIL, PRIM_POLY, PRIM_PACKED, PRIM_NURBS_CURVE, PRIM_NURBS_SURF,
                    PRIM_BEZIER_CURVE, PRIM_BEZIER_SURF, SPLINE_TYPES,
                    is_string)
 from . import groups as _grp

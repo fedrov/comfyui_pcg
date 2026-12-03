@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, PRIM
+from .core import POINT, PRIM
 from .topology import topology, point_neighbours
 from .ops import prim_centers
 

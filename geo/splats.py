@@ -27,11 +27,10 @@ C_depth (alpha-weighted camera depth).
 from __future__ import annotations
 
 import math
-import struct
 
 import numpy as np
 
-from .core import Geometry, POINT
+from .core import POINT
 
 SH_C0 = 0.28209479177387814
 SH_C1 = 0.4886025119029199

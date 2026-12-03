@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 
 from .nodes_common import GEO, CAT, CAM, _f, _i
-from .geo import vdb as _v, vdbcore as _vc, vdbsdf as _vs, vdbfield as _vf
+from .geo import vdbcore as _vc, vdbsdf as _vs, vdbfield as _vf
 from .geo import volmore as _vm, volvis as _vv
 
 

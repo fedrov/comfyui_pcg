@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
-from comfyui_pcg.geo import build, ops, wrangle, convert, POINT, PRIM   # noqa: E402
+from comfyui_pcg.geo import build, ops, wrangle, convert, POINT   # noqa: E402
 
 
 def main():

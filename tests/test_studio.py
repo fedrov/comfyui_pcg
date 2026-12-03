@@ -880,5 +880,60 @@ check("alpha_coverage 0.5: the covered share (per four columns, the dither's per
 check("  negative control: without it the cut is a step (one group of columns at most part-covered, half the card)",
       ((_cov[0.0] > 0.01) & (_cov[0.0] < 0.99)).sum() <= 1 and abs(_cov[0.0].mean() - 0.5) < 0.02,
       sorted(set(np.round(_cov[0.0], 3).tolist()))[:4])
+# layer_parallax: a layer whose colour is its own plane coordinates (red = u, green = v, a 100 m tile) seen at a slant.
+# With its height 1 (the top of a 4 m range: 2 m above the middle) the maps are read 2 m (over the view's up share)
+# along the view ray from where it meets the ground: u moves by (view . U) / (view . up) x 2 / 100. Negative controls: height 0.5 (the
+# middle) reads where Parallax 0 does; Parallax 0 ignores the height
+def plx_run(h, plx):
+    W = 64
+    img = CopImage()
+    img.set("C", np.zeros((W, W, 1), np.float32))
+    img.set("ground_albedo", np.full((W, W, 3), 0.5, np.float32))
+    wts_ = np.zeros((W, W, 4), np.float32)
+    wts_[..., 0] = 1.0
+    img.set("ground_w", wts_)
+    R_ = 256
+    J_, I_ = np.meshgrid(np.arange(R_), np.arange(R_))
+    lib = CopImage()
+    lib.set("ramp", np.stack([((J_ + 0.5) / R_ + 0.5) % 1.0, ((I_ + 0.5) / R_ + 0.5) % 1.0, np.zeros((R_, R_))],
+                          -1).astype(np.float32))   # the tile seam at x = +-50 m, out of view
+    lib.set("hgt", np.full((R_, R_, 1), h, np.float32))
+    mesh = _ter.to_mesh(img, "C", 1.0, 100.0)
+    mesh.set_string(PRIM, "material", ["ground"] * mesh.nprims)
+    got = {}
+    orig = S._apply_textures
+
+    def spy(geo, rast, alb, N, *a_, **k_):
+        orig(geo, rast, alb, N, *a_, **k_)
+        got["alb"] = alb.copy()
+    tx = ("basecolor = @{material}_albedo\nlayer1 = @ramp\nlayer1_height = @hgt\nlayer1_size = 100\n"
+          f"layer_weights = @{{material}}_w\nlayer_parallax = {plx}\n")
+    S._apply_textures = spy
+    try:
+        _O.render_outdoor(mesh, 96, 72, cam=_R.camera(None, "perspective", eye=[0, 6, 25], target=[0, 0, 0], fov=50),
+                          ssaa=1, haze=0.0, clouds=0.0, sky_samples=0, textures=tx, tex_cop=img, detail_cop=lib)
+    finally:
+        S._apply_textures = orig
+    return got["alb"]
+
+
+a0, a1, ah = plx_run(1.0, 0.0), plx_run(1.0, 4.0), plx_run(0.5, 4.0)
+cam_ = _R.camera(None, "perspective", eye=[0, 6, 25], target=[0, 0, 0], fov=50)
+e_, f_, r_, u_ = (np.asarray(cam_[k_], np.float64) for k_ in ("eye", "forward", "right", "up"))
+th_ = np.tan(np.radians(cam_["fov"] * 0.5))
+ii_, jj_ = np.meshgrid(np.arange(72), np.arange(96), indexing="ij")
+d_ = (f_ + r_ * (((jj_ + 0.5) / 96 * 2 - 1) * th_ * 96 / 72)[..., None] + u_ * (((ii_ + 0.5) / 72 * 2 - 1) * th_)[..., None])
+d_ /= np.linalg.norm(d_, axis=-1, keepdims=True)
+vw_ = -d_                                            # pixel -> eye (the ground is the plane y = 0)
+want = vw_[..., 0] / np.maximum(vw_[..., 1], 0.5) * 2.0 / 100.0   # u shift (u = x / 100: the ramp's red)
+du_ = a1[..., 0] - a0[..., 0]                         # (a COP layer is read as linear data)
+du_ = (du_ + 0.5) % 1.0 - 0.5                        # across the tile's wrap
+sel_ = (vw_[..., 1] > 0.05) & (np.abs(want) > 0.02)
+ratio = float(np.median(du_[sel_] / want[sel_])) if sel_.any() else 0.0
+check("layer_parallax: the maps are read where the view ray meets the layer's height (u shift = expected, median "
+      "ratio within 15%); negative control: height at the middle reads the plain coordinates",
+      abs(ratio - 1) < 0.15 and np.abs(ah - a0).max() < 1e-6 and int(sel_.sum()) > 50,
+      (round(ratio, 3), int(sel_.sum()), float(np.abs(ah - a0).max())))
+
 print(f"\n{sum(OK)}/{len(OK)} passed")
 sys.exit(0 if all(OK) else 1)

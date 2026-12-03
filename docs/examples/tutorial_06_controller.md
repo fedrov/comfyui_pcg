@@ -2,7 +2,7 @@
 
 One **Parameters (PCG)** node acts as the control panel for a small model: three values on it drive six widgets on four other nodes. This is the comfyui_pcg version of putting spare parameters on a Houdini null and pasting relative references to them.
 
-![A ring of pillars driven by three panel values](images/tutorial_06_controller.png)
+![A ring of pillars driven by three panel values](images/tutorial_06_controller.webp)
 
 ## Load it
 

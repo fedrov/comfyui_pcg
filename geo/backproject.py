@@ -90,7 +90,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM
+from .core import POINT, VERTEX
 from .cop.core import CopImage, DEFAULT_LAYER
 from . import render as _rnd
 from . import frommap as _fm

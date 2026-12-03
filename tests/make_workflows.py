@@ -1523,6 +1523,7 @@ GRUNGE = (("gr_streaks", "PCG_COPGrungeLeakingStreaks", dict(element_size=0.5, r
           ("gr_mold", "PCG_COPGrungeMoldSpots", dict(element_size=0.25, rand_seed=11, cluster=0.8)),
           ("gr_layers", "PCG_COPGrungeLayeredNoise", dict(element_size=0.5, rand_seed=13)),
           ("gr_sheets", "PCG_COPGrungeSheets", dict(element_size=0.5, rand_seed=17, layers=3)))
+LAYER_RES = 1024                        # the layer library's tiles (2-16 m each: 64-340 px a metre)
 LAYERS = (("GrassLush", 3.0), ("GrassDry", 3.0), ("Moss", 2.0), ("ForestFloor", 2.5),
           ("Soil", 3.0), ("Mud", 4.0), ("Gravel", 3.0), ("Sand", 4.0),
           ("RockCliff", 12.0), ("RockStrata", 16.0), ("RockSlab", 9.0), ("Road", 4.0),
@@ -1736,23 +1737,28 @@ def layer_library_code():
           "@lay_Crops = lerp(soilc, leafc * (0.8 + 0.4 * pl), plant)",
           "@layh_Crops = 0.05 * row + 0.03 * plant * pl + 0.002 * sn",
           "@layr_Crops = 0.9 - 0.15 * plant + 0 * x"]
-    L += ["# Setts: granite setts in courses (running bond, 14 x 24 a tile), sand in the joints, worn tops",
+    L += ["# Setts: granite setts in courses (14 x 24 a tile, each course shifted its own way), sand in the joints,",
+          "# worn, rounded tops; each sett its own grey, some warmer, some cooler, a few dark",
           "ry = y * 24",
           "ri = floor(ry)",
           "rf = ry - ri",
-          "rx = x * 14 + 0.5 * (ri - 2 * floor(ri / 2))",
+          "rx = x * 14 + rand(ri * 1.37 + 0.21)",
           "ci = floor(rx)",
           "cf = rx - ci",
           "ci = ci - 14 * floor(ci / 14)",
-          "e = min(min(cf, 1 - cf) * 0.58, min(rf, 1 - rf))",
-          "st = smoothstep(0.03, 0.12, e)",
+          "jn = 0.035 * (pnoise(set(x * 60, y * 60, 151.7), 60) - 0.5)",
+          "e = min(min(cf, 1 - cf) * 0.58, min(rf, 1 - rf)) + jn",
+          "st = smoothstep(0.02, 0.1, e)",
           "k = rand(ri * 37.0 + ci * 3.1 + 0.7)",
+          "k2 = rand(ri * 13.1 + ci * 7.9 + 0.3)",
           "sn = pnoise(set(x * 120, y * 120, 150.3), 120)",
-          "c = lerp(set(0.42, 0.41, 0.40), set(0.56, 0.54, 0.51), k) * (0.9 + 0.2 * sn)",
-          "c = lerp(c, c * set(1.08, 1.0, 0.9), smoothstep(0.7, 0.9, rand(ri * 5.3 + ci * 11.7)))",
-          "@lay_Setts = lerp(set(0.36, 0.33, 0.28), c, st)",
-          "@layh_Setts = 0.015 * st * (0.8 + 0.4 * k) + 0.001 * sn",
-          "@layr_Setts = 0.7 - 0.15 * st * k + 0 * x",
+          "c = lerp(set(0.42, 0.41, 0.39), set(0.62, 0.59, 0.55), k) * (0.9 + 0.2 * sn)",
+          "c = c * lerp(set(1.07, 1.01, 0.93), set(0.96, 0.99, 1.03), k2)",
+          "c = where(rand(ri * 5.3 + ci * 11.7) > 0.94, c * 0.78, c)",
+          "crown = 1 - pow(1 - clamp(e * 5, 0, 1), 2)",
+          "@lay_Setts = lerp(set(0.36, 0.33, 0.28), c * (0.88 + 0.12 * crown), st)",
+          "@layh_Setts = 0.018 * st * crown * (0.8 + 0.4 * k) + 0.001 * sn",
+          "@layr_Setts = 0.72 - 0.2 * st * crown * k + 0 * x",
           "# Setts wear: damp joints, tonal breakup",
           "@lay_Setts = @lay_Setts * (1 - 0.15 * @gr_moist * (1 - st)) * (0.94 + 0.12 * @gr_layers)"]
     L += _stones("Track", (0.40, 0.33, 0.24), ((0.50, 0.47, 0.42), (0.55, 0.50, 0.42), (0.40, 0.38, 0.35)), 0.18,
@@ -1808,7 +1814,7 @@ LAYER_MEAN = {
     "RockSlab": (0.1423, 0.1174, 0.0742),
     "Road": (0.1433, 0.1123, 0.0554),
     "Crops": (0.1602, 0.1668, 0.0368),          # the fields' mean colour (the WFC palette, linear)
-    "Setts": (0.0900, 0.0862, 0.0790),
+    "Setts": (0.1022, 0.0965, 0.0858),
     "Track": (0.0920, 0.0880, 0.0420),
 }
 
@@ -1907,7 +1913,7 @@ def _terrain_textures():
         lines += [f"layer{k} = @lay_{n}", f"layer{k}_normal = @layn_{n}", f"layer{k}_rough = @layr_{n}",
                   f"layer{k}_height = @layb_{n}", f"layer{k}_size = {size:g}"]
     lines += ["layer_weights = " + " ".join(f"@{{material}}_w{k}" for k in range((len(LAYERS) + 3) // 4)),
-              "layer_blend = 0.2", "layer_antitile = 0.4",
+              "layer_blend = 0.2", "layer_antitile = 0.4", "layer_parallax = 0.05",
               "layer_macro = @{material}_macro"]
     return "\n".join(lines)
 
@@ -1933,7 +1939,9 @@ WORLD_TEXTURES = (TERRAIN_TEXTURES
                   # the impostor cards: the atlas tinted per tree, the four frames round the view direction blended
                   + "\nbasecolor_tint = imp_* M_Leaf M_Needle M_GrassCard\nuv_blend = uv uv2 uv3 uv4\nuv_blend_weights = fw"
                   # the trees' leaf cards shade the ground and each other, whole (the impostor cards have blobs)
-                  + "\nalpha_shadow = M_Leaf M_Needle M_GrassCard M_GrassMeadow")
+                  + "\nalpha_shadow = M_Leaf M_Needle"
+                  # the grass cards shade the ground blade by blade (through their cutout), not as whole quads
+                  + "\nalpha_shadow_cutout = M_GrassCard M_GrassMeadow")
 # a tree's leaf cards: Leaf Card Texture's colour (tinted by the card's Cd) and cutout
 LEAF_TEXTURES = "basecolor = @{material}_C\nalpha = @{material}_alpha\nbasecolor_tint = M_Leaf M_Needle"
 
@@ -3473,10 +3481,10 @@ def world_tiles(quick=False):
             filename="pcg/world/texture/T_Terrain_Macro_x{tx}_y{ty}", channels="terrain_macro", format="png",
             bit_depth="8", remap="range", in_min=0.0, in_max=2.0, tiles_x=4, tiles_y=4)
     g.link(splat, "cop", wmc, "cop")
-    # the layer library: thirteen tileable materials (512², one tile = layerN_size metres), as an engine's landscape
+    # the layer library: fifteen tileable materials (1024², one tile = layerN_size metres), as an engine's landscape
     # material samples them under the splat maps: colour (linear; written sRGB), height (its normal map; 0..1 for
     # blending by height), roughness
-    dc0 = S("PCG_COPNoise", title="Layer canvas (512², one tile)", resolution_x=512, resolution_y=512,
+    dc0 = S("PCG_COPNoise", title=f"Layer canvas ({LAYER_RES}², one tile)", resolution_x=LAYER_RES, resolution_y=LAYER_RES,
             amplitude=0.0, bias=0.0)
     prev = dc0
     for ln_, node_, kw_ in GRUNGE:                      # wear maps for the library (dropped again by The layer library)
@@ -4558,8 +4566,12 @@ def world_tiles(quick=False):
         cpu = H("PCG_AttribPromote", title=f"{asset_} card: uv to the points", original_name="uv",
                 original_class="vertex", new_class="point", method="first_match", delete_original=True)
         g.link(ims_[asset_], "card", cpu, "geo")
-        cw = H("PCG_Wrangle", title=f"{asset_} card: white, its normal toward the camera and up", code=(
-            "@Cd = set(1, 1, 1) + 0 * @P\n@N = normalize(set(0, 0.6, 1) + 0 * @P)"))
+        # (darker toward the bottom: the lower crown is in its own shade, which a card lit as one flat face lost --
+        # far forests read as bright, flat puffs)
+        cw = H("PCG_Wrangle", title=f"{asset_} card: white over dark below, its normal toward the camera and up", code=(
+            "y = np.asarray(@P.y).reshape(-1)\n"
+            "t = (y - y.min()) / max(float(np.ptp(y)), 1e-6)\n"
+            "@Cd = set(1, 1, 1) * (0.5 + 0.5 * pow(t, 0.7)) + 0 * @P\n@N = normalize(set(0, 0.6, 1) + 0 * @P)"))
         g.link(cpu, "geo", cw, "geo")
         cm = H("PCG_Wrangle", title=f"{asset_} card: the impostor material", run_over="prim",
                code=f's@material = "imp_{kind_}"\ns@kind = "{kind_}"\n@translucency = 0.35 + 0 * @primnum')
@@ -4577,10 +4589,11 @@ def world_tiles(quick=False):
     # the atlases join the layer library (as imp_pine_C / _alpha ...; 512²: 64² a frame, plenty far away; short
     # material names: a string attribute merged onto the terrain's millions of faces takes the longest one's width)
     pdset = dset
-    # the buildings' materials, made here at 512² a metre from the material library's recipes, join it too
+    # the buildings' materials, made here at the library's size (1024² a metre) from the material library's recipes,
+    # join it too
     # (M_Stucco_basecolor, _N, _ao, _roughness, _metallic ...): the towns are textured in the same run
     for mn_ in TOWN_FACADES + ("M_Trim", "M_Glass", "M_Door", "M_Roof", "M_RoofFlat", "M_Metal"):
-        mm_ = material_maps(g, H, H, mn_, res=512)
+        mm_ = material_maps(g, H, H, mn_, res=LAYER_RES)
         ml_ = H("PCG_COPLayerMerge", title=f"Layer library + {mn_}", layers="basecolor N ao roughness metallic",
                 prefix=f"{mn_}_", overwrite=True)
         g.link(pdset, "cop", ml_, "a")
@@ -4839,10 +4852,12 @@ def world_tiles(quick=False):
                                  emit_attrib="emit", light_range=35.0), True),
         ("Rain", cam3, mg3, dict(sun_elevation=22.0, sun_azimuth=55.0, haze=5.0, clouds=0.95, exposure=1.15,
                                  wetness=1.0, emit_attrib="", rain=0.5), False),
-        ("Snow", cam2, far_view(CAM2, 500.0, "Snow", mute=quick), dict(sun_elevation=18.0, sun_azimuth=26.0, haze=1.4, clouds=0.5,
-                                                         snow_line=60.0, snow_amount=1.0, emit_attrib=""), False))
+        ("Snow", cam2, xg_valley, dict(sun_elevation=18.0, sun_azimuth=26.0, haze=1.4, clouds=0.5,
+                                       snow_line=60.0, snow_amount=1.0, emit_attrib=""), False))
     for nm_, cam_, xg_, kw_, lit_ in variants:
-        pw_ = V5("PCG_PreviewImage", title=f"{nm_}: the preview", width=1280, height=720, elevation=10.0, azimuth=0.0,
+        # at the day shots' size, from their cameras and with their geometry: the surfaces are reused (rendered
+        # once per camera; only the light, the weather and the tone are done again)
+        pw_ = V5("PCG_PreviewImage", title=f"{nm_}: the preview", width=RW, height=RH, elevation=10.0, azimuth=0.0,
                  shading="color", look="outdoor", textures=WORLD_TEXTURES, ground_plane=False, cloud_seed=3, **kw_)
         g.link(mg, "geo", pw_, "geo")
         g.link(xg_, "geo", pw_, "extra_geo")
@@ -5839,15 +5854,74 @@ def car_model(g, E):
     clt = E("PCG_Wrangle", title="Lights", run_over="prim",
             code='s@material = "Car_Light"\n@Cd = where(@P.x > 0, set(0.95, 0.93, 0.85), set(0.7, 0.05, 0.04))')
     g.link(merge_all(E, "Head + tail lights", [
-        box(E, "Headlight L", 0.06, 0.12, 0.34, 2.19, 0.75, 0.6), box(E, "Headlight R", 0.06, 0.12, 0.34, 2.19, 0.75, -0.6),
-        box(E, "Tail light L", 0.06, 0.14, 0.3, -2.19, 0.78, 0.62), box(E, "Tail light R", 0.06, 0.14, 0.3, -2.19, 0.78, -0.62)]),
+        box(E, "Headlight L", 0.06, 0.12, 0.34, 2.18, 0.68, 0.55), box(E, "Headlight R", 0.06, 0.12, 0.34, 2.18, 0.68, -0.55),
+        box(E, "Tail light L", 0.06, 0.14, 0.3, -2.18, 0.7, 0.57), box(E, "Tail light R", 0.06, 0.14, 0.3, -2.18, 0.7, -0.57)]),
         "geo", clt, "geo")
     whl = [E("PCG_Tube", title=f"Wheel {i + 1}", radius1=0.34, radius2=0.34, height=0.26, cols=16, rows=2,
              caps=True, rx=90.0, center_x=x, center_y=0.34, center_z=z)
            for i, (x, z) in enumerate(((1.4, 0.78), (1.4, -0.78), (-1.4, 0.78), (-1.4, -0.78)))]
     wm = E("PCG_Wrangle", title="Tyres", run_over="prim", code='s@material = "Tyre"\n@Cd = set(0.06, 0.06, 0.06)')
     g.link(merge_all(E, "Wheels", whl), "geo", wm, "geo")
-    return merge_all(E, "Car", [cbm, ccm, clt, wm])
+    # the wheels' rims: a light disc on each outer face (a black tyre alone reads as a hole in the body)
+    rims = [E("PCG_Tube", title=f"Rim {i + 1}", radius1=0.21, radius2=0.21, height=0.03, cols=16, rows=2, caps=True,
+              rx=90.0, center_x=x, center_y=0.34, center_z=z)
+            for i, (x, z) in enumerate(((1.4, 0.905), (1.4, -0.905), (-1.4, 0.905), (-1.4, -0.905)))]
+    rm = E("PCG_Wrangle", title="Rims", run_over="prim", code='s@material = "Rim"\n@Cd = set(0.55, 0.56, 0.58)')
+    g.link(merge_all(E, "Rims", rims), "geo", rm, "geo")
+    return merge_all(E, "Car", [cbm, ccm, clt, wm, rm])
+
+
+def person_model(g, E, walk=False):
+    """A pedestrian in column E (1.75 m, feet on y = 0, facing +z): tapered legs, a torso wider at the shoulders and
+    flattened front to back, sleeves hanging a little out from the body, hands, neck, an oval head with hair over the
+    back and top, shoes. Materials Trousers, Clothes (the top), Skin, Hair, Shoe (the instance colours them: paint
+    the top, paint2 the trousers, hair the hair). walk: mid-stride -- the right leg forward 18 degrees from the hip,
+    the left back 14, the arms swinging the other way (each limb turned about its hip or shoulder, the hand and the
+    shoe at its end). Returns the merged figure."""
+    box, cut, tag, merge_all, boxes, repeat, piece = _kit_helpers(g)
+    pre = "Person (walking)" if walk else "Person"
+
+    def tube(title, r1, r2, h, cx, cy, cz, rz=0.0, rx=0.0, cols=10):
+        return E("PCG_Tube", title=title, radius1=r1, radius2=r2, height=h, cols=cols, rows=3, caps=True,
+                 center_x=cx, center_y=cy, center_z=cz, rz=rz, rx=rx)
+
+    def ball(title, r, sx, sy, sz, cx, cy, cz):
+        return E("PCG_Sphere", title=title, radius=r, cols=16, rows=10, radius_x=sx, radius_y=sy, radius_z=sz,
+                 center_x=cx, center_y=cy, center_z=cz)
+
+    def swing(a, pivot, half):
+        """A limb hanging from pivot (y) turned a degrees forward at its end: (its centre y, z; the tube's rx)."""
+        r_ = math.radians(a)
+        return pivot - half * math.cos(r_), half * math.sin(r_), -a
+
+    lg = {"L": -14.0, "R": 18.0} if walk else {"L": 0.0, "R": 0.0}       # legs: + = the foot forward
+    ar = {"L": 15.0, "R": -15.0} if walk else {"L": 0.0, "R": 0.0}       # arms: + = the hand forward
+    legs_ = []
+    for sd, x_ in (("L", -0.095), ("R", 0.095)):
+        cy_, cz_, rx_ = swing(lg[sd], 0.90, 0.42)
+        legs_.append(tube(f"{pre}: leg {sd}", 0.052, 0.085, 0.84, x_, cy_, cz_, rx=rx_))
+    legs = tag(E, merge_all(E, f"{pre}: legs", legs_ + [tube(f"{pre}: hips", 0.16, 0.17, 0.16, 0.0, 0.94, 0.0,
+                                                               cols=14)]), "Trousers")
+    trs = E("PCG_Transform", title=f"{pre}: torso flattened front to back", sz=0.62)
+    g.link(tube(f"{pre}: torso", 0.165, 0.205, 0.52, 0.0, 1.27, 0.0, cols=14), "geo", trs, "geo")
+    sl_, hd_ = [], []
+    for sd, x_, rz_ in (("L", -0.235, -6.0), ("R", 0.235, 6.0)):
+        cy_, cz_, rx_ = swing(ar[sd], 1.50, 0.30)
+        sl_.append(tube(f"{pre}: sleeve {sd}", 0.048, 0.058, 0.6, x_, cy_, cz_, rz=rz_, rx=rx_))
+        hy_, hz_, _ = swing(ar[sd], 1.50, 0.64)
+        hd_.append(ball(f"{pre}: hand {sd}", 0.045, 0.8, 1.2, 1.0, x_ * 1.13, hy_, hz_))
+    top = tag(E, merge_all(E, f"{pre}: top", [trs, ball(f"{pre}: shoulders", 0.2, 1.0, 0.45, 0.62, 0.0, 1.5, 0.0)]
+                           + sl_), "Clothes")
+    skin = tag(E, merge_all(E, f"{pre}: skin", [
+        tube(f"{pre}: neck", 0.05, 0.05, 0.1, 0.0, 1.58, 0.0),
+        ball(f"{pre}: head", 0.11, 0.9, 1.12, 1.0, 0.0, 1.71, 0.01)] + hd_), "Skin")
+    hair = tag(E, ball(f"{pre}: hair (over the top and the back)", 0.118, 0.92, 1.0, 1.0, 0.0, 1.745, -0.022), "Hair")
+    sh_ = []
+    for sd, x_ in (("L", -0.095), ("R", 0.095)):
+        fy_, fz_, _ = swing(lg[sd], 0.90, 0.88)
+        sh_.append((0.1, 0.07, 0.25, x_, max(fy_, 0.0) + 0.035, fz_ + 0.04))
+    shoes = boxes(E, f"{pre}: shoes", "Shoe", sh_)
+    return merge_all(E, "Pedestrian (walking)" if walk else "Pedestrian", [legs, top, skin, hair, shoes])
 
 
 def city_facade_code():
@@ -6170,15 +6244,19 @@ def modular_city():
     car = car_model(g, E)
     carn = E("PCG_Wrangle", title="Car: name", run_over="prim", code='s@name = "car"')
     g.link(car, "geo", carn, "geo")
-    # a pedestrian: a figure of boxes (legs, coat, arms, head), its clothes coloured per person
-    ped = merge_all(E, "Pedestrian", [
-        boxes(E, "Pedestrian legs", "Clothes", [(0.13, 0.82, 0.16, -0.08, 0.41, 0.0), (0.13, 0.82, 0.16, 0.08, 0.41, 0.0)]),
-        boxes(E, "Pedestrian coat + arms", "Clothes", [(0.42, 0.66, 0.24, 0.0, 1.15, 0.0), (0.1, 0.6, 0.12, -0.27, 1.12, 0.0),
-                                                       (0.1, 0.6, 0.12, 0.27, 1.12, 0.0)]),
-        boxes(E, "Pedestrian head", "Skin", [(0.2, 0.24, 0.22, 0.0, 1.62, 0.0)])])
-    pedn = E("PCG_Wrangle", title="Pedestrian: name, skin", run_over="prim",
-             code='s@name = "person"\n@Cd = where(@material == "Skin", set(0.78, 0.60, 0.48), set(0.4, 0.4, 0.4))')
+    # a pedestrian: tapered legs, a torso wider at the shoulders, sleeves, hands, an oval head with hair, shoes; the
+    # top, the trousers and the hair coloured per person
+    ped = person_model(g, E)
+    pedn = E("PCG_Wrangle", title="Pedestrian: name, skin, shoes", run_over="prim",
+             code='s@name = "person"\n@Cd = where(@material == "Skin", set(0.78, 0.60, 0.48), where(@material == "Shoe",'
+                  ' set(0.08, 0.07, 0.07), set(0.4, 0.4, 0.4)))')
     g.link(ped, "geo", pedn, "geo")
+    # the same pedestrian mid-stride: the people walking along the streets take this one mostly
+    pedw = person_model(g, E, walk=True)
+    pedwn = E("PCG_Wrangle", title="Pedestrian (walking): name, skin, shoes", run_over="prim",
+              code='s@name = "person_walk"\n@Cd = where(@material == "Skin", set(0.78, 0.60, 0.48), where(@material == '
+                   '"Shoe", set(0.08, 0.07, 0.07), set(0.4, 0.4, 0.4)))')
+    g.link(pedw, "geo", pedwn, "geo")
     # benches, litter bins, a bus shelter and traffic lights (the sidewalk's own life between the lamps and trees)
     bench = merge_all(E, "Bench", [
         boxes(E, "Bench seat + back", "Wood", [(1.8, 0.06, 0.42, 0.0, 0.45, 0.0), (1.8, 0.4, 0.05, 0.0, 0.72, -0.2)]),
@@ -6214,7 +6292,8 @@ def modular_city():
                                  boxes(E, "Shed roof", "M_Roof", [(2.7, 0.12, 2.3, 0.0, 2.2, 0.0, 8.0)])])
     shedn = E("PCG_Wrangle", title="Shed: name", run_over="prim", code='s@name = "shed"\n@Cd = set(0.8, 0.8, 0.8) + 0 * @P')
     g.link(shed, "geo", shedn, "geo")
-    props = merge_all(E, "Street furniture library", [lampn, treen, carn, benchn, binn, sheln, tln, ywall, shedn, pedn])
+    props = merge_all(E, "Street furniture library", [lampn, treen, carn, benchn, binn, sheln, tln, ywall, shedn, pedn,
+                                                                pedwn])
     off = cw + 1.2
     fpts = ([(sx * off, 0.0, sz * z) for sx in (-1, 1) for sz in (-1, 1) for z in range(10, int(reach * 0.5), 6)]
             + [(sx * x, 0.0, sz * off) for sx in (-1, 1) for sz in (-1, 1) for x in range(10, int(reach * 0.5), 6)])
@@ -6403,11 +6482,18 @@ def modular_city():
         "@N = where(st, set(sin(a), 0, cos(a)), set(fx[@ptnum], 0 * @P.x, fz[@ptnum]))\n"
         "@up = set(0, 1, 0) + 0 * @P\n"
         "@pscale = 0.9 + 0.2 * rand(@ptnum * 1.3 + 0.7)\n"
-        's@name = "person"\n'
+        "# the walkers mostly mid-stride (seven in ten), the rest and those standing about at rest\n"
+        's@name = where(st | (rand(@ptnum * 8.3 + 0.9) > 0.7), "person", "person_walk")\n'
         "c = rand(@ptnum * 3.3 + 0.1)\n"
         "v@paint = where(c < 0.25, set(0.10, 0.10, 0.12), where(c < 0.45, set(0.25, 0.28, 0.40), where(c < 0.6,"
         " set(0.50, 0.38, 0.25), where(c < 0.72, set(0.60, 0.12, 0.10), where(c < 0.85, set(0.75, 0.72, 0.65),"
         " set(0.20, 0.35, 0.22))))))\n"
+        "c2 = rand(@ptnum * 5.7 + 0.3)\n"
+        "v@paint2 = where(c2 < 0.35, set(0.12, 0.14, 0.22), where(c2 < 0.6, set(0.09, 0.09, 0.10), where(c2 < 0.8,"
+        " set(0.42, 0.38, 0.30), set(0.30, 0.32, 0.36))))\n"
+        "c3 = rand(@ptnum * 9.1 + 0.6)\n"
+        "v@hair = where(c3 < 0.4, set(0.06, 0.05, 0.04), where(c3 < 0.7, set(0.22, 0.14, 0.08), where(c3 < 0.85,"
+        " set(0.55, 0.42, 0.25), set(0.62, 0.60, 0.58))))\n"
         "i@moving = where(st, 0, 1)\n"
         "@speed = 1.35 * @pscale"))
     g.link(pep, "geo", pew, "geo")
@@ -6419,11 +6505,12 @@ def modular_city():
              keep_selected=True)
     g.link(fall0, "geo", tpts, "geo")
     fcp = E("PCG_CopyToPoints", title="Place the street furniture", piece_attribute="name",
-            target_prim_attributes="paint moving")
+            target_prim_attributes="paint paint2 hair moving")
     g.link(props, "geo", fcp, "source")
     g.link(fall, "geo", fcp, "points")
     FCC_CODE = (
                 '@Cd = where((@material == "Car_Paint") | (@material == "Clothes"), @paint, @Cd)\n'
+                '@Cd = where(@material == "Trousers", @paint2, where(@material == "Hair", @hair, @Cd))\n'
                 "# at dusk: the lamp heads glow; a third of the cars have their lights on (white ahead, red behind)\n"
                 'm = np.asarray(@material).reshape(-1)\n'
                 'nm = np.asarray(@name).reshape(-1)\n'
@@ -6747,7 +6834,7 @@ def modular_city():
     g.link(tfb, "geo", tfw, "geo")
     g.link(tfb, "frame", tfw, "rand_seed")
     tfc = M_("PCG_CopyToPoints", title="Traffic animation: cars and people placed", piece_attribute="name",
-             target_prim_attributes="paint moving")
+             target_prim_attributes="paint paint2 hair moving")
     g.link(props, "geo", tfc, "source")
     g.link(tfw, "geo", tfc, "points")
     tfp = M_("PCG_Wrangle", title="Traffic animation: paint, lights", run_over="prim", code=FCC_CODE)
@@ -7307,6 +7394,379 @@ def material_library(only=None):
         pv = C("PreviewImage", title=name, size=[W, W + 60])
         g.link(pr, "image", pv, "images")
         bottom = max(bottom, A.y, B.y, C.y)
+    return g
+
+
+# ═══════════════════════════════════════════════════ Material showcase: 2K ground / rock / wall materials
+# Four tileable materials at 2048² (512-1024 px a metre), each with its relief in metres (normal, AO and a 0..1 height
+# for blending and parallax), shown as a game engine shows them: on spheres in a studio, and laid on a patch of ground
+# as terrain layers -- blended by height, varied by a macro map, with detail normals and parallax -- seen from a
+# person's eye at a grazing angle
+SHOWCASE = (("Rock", 4.0, "granite cliff: facets, fractures, mineral grain, lichen"),
+            ("Forest", 2.0, "forest floor: leaf litter, needles, twigs, moss, pebbles"),
+            ("Cobble", 2.0, "river cobbles in sand and soil, moss and damp in the joints"),
+            ("Wall", 3.0, "ashlar limestone wall: tooled blocks, recessed mortar, stains"))
+SHOWCASE_RES = 2048
+SHOWCASE_PARALLAX = 0.08                # metres: the layers' 0..1 heights span this much at a grazing view
+
+
+def showcase_code():
+    """COP Wrangle (one 2048² tile each) -> per material n: @n_C (display colour), @n_h (relief, metres), @n_r
+    (roughness), @n_m (metalness 0). Every noise is periodic over the tile (pnoise / pworley with integer periods)."""
+    L = ["x = @u", "y = @v"]
+    # ── Rock: 4 m. Big facets (a plane per Worley cell, 1.3 m), a second set of fractures, ridged fBm down to 4 mm,
+    # dark open joints, hairline cracks, granite grain (feldspar / quartz / mica), lichen colonies, water streaks
+    L += ["# ── Rock (4 m tile)",
+          "wx = 0.45 * (pnoise(set(x * 4, y * 4, 1.1), 4) - 0.5) + 0.12 * (pnoise(set(x * 16, y * 16, 1.7), 16) - 0.5)",
+          "wy = 0.45 * (pnoise(set(x * 4, y * 4, 2.3), 4) - 0.5) + 0.12 * (pnoise(set(x * 16, y * 16, 2.9), 16) - 0.5)",
+          "cb = pworley(set(x * 3 + wx, y * 3 + wy, 3.0), 3)",
+          "cd = pworley_dir(set(x * 3 + wx, y * 3 + wy, 3.0), 3)",
+          "ca = rand(cb.z * 13.1) * 2 * PI",
+          "fac = (cd.x * cos(ca) + cd.y * sin(ca)) * (0.10 + 0.14 * rand(cb.z * 7.7))",
+          "jn = 1 - smoothstep(0.0, 0.035, cb.y - cb.x)",
+          "cb2 = pworley(set(x * 8 + 2 * wy, y * 8 + 2 * wx, 4.0), 8)",
+          "cd2 = pworley_dir(set(x * 8 + 2 * wy, y * 8 + 2 * wx, 4.0), 8)",
+          "ca2 = rand(cb2.z * 5.3) * 2 * PI",
+          "fac2 = (cd2.x * cos(ca2) + cd2.y * sin(ca2)) * 0.035",
+          "jm = smoothstep(0.35, 0.6, pnoise(set(x * 6, y * 6, 4.5), 6))",
+          "jn2 = (1 - smoothstep(0.0, 0.05, cb2.y - cb2.x)) * jm",
+          "cb3 = pworley(set(x * 28 + 6 * wx, y * 28 + 6 * wy, 5.0), 28)",
+          "hair = (1 - smoothstep(0.0, 0.02, cb3.y - cb3.x)) * smoothstep(0.55, 0.7, pnoise(set(x * 10, y * 10, 5.5), 10))",
+          "rg = 0 * x", "amp = 0.03"]
+    for fq, z in ((8, 6.1), (16, 6.7), (32, 7.3), (64, 7.9), (128, 8.5), (256, 9.1), (512, 9.7)):
+        L += [f"rg = rg + amp * (1 - abs(2 * pnoise(set(x * {fq} + wx, y * {fq} + wy, {z}), {fq}) - 1))",
+              "amp = amp * 0.5"]
+    L += ["gw = pworley(set(x * 420, y * 420, 10.3), 420)",
+          "gk = rand(gw.z * 3.3)",
+          "grain = where(gk < 0.45, set(0.98, 0.95, 0.92), where(gk < 0.7, set(1.12, 1.0, 0.92), where(gk < 0.9, set(0.9, 0.92, 0.95), set(0.45, 0.43, 0.42))))",
+          "tone = (0.82 + 0.3 * rand(cb.z * 3.3)) * (0.92 + 0.16 * rand(cb2.z * 2.1))",
+          "c = set(0.50, 0.48, 0.45) * tone * grain * (0.78 + 6.0 * rg)",
+          "c = c * (1 - 0.55 * jn) * (1 - 0.35 * jn2) * (1 - 0.3 * hair)",
+          "# lichen: pale crusts in colonies, a few orange ones, dark patches away from them",
+          "lc = pworley(set(x * 14, y * 14, 11.1), 14)",
+          "lm = smoothstep(0.55, 0.7, pnoise(set(x * 5, y * 5, 11.7), 5)) * (1 - smoothstep(0.25, 0.45, lc.x)) * (1 - jn)",
+          "lr = smoothstep(0.35, 0.65, pnoise(set(x * 160, y * 160, 12.3), 160))",
+          "lich = lm * lr",
+          "lcol = where(rand(lc.z * 9.1) < 0.2, set(0.78, 0.55, 0.25), set(0.74, 0.73, 0.60))",
+          "dk = smoothstep(0.6, 0.72, pnoise(set(x * 7, y * 7, 12.9), 7)) * (1 - lm) * smoothstep(0.4, 0.6, pnoise(set(x * 90, y * 90, 13.5), 90))",
+          "c = lerp(c, lcol, 0.85 * lich)",
+          "c = lerp(c, set(0.17, 0.18, 0.16), 0.55 * dk)",
+          "c = c * (1 - 0.3 * @gr_streaks) * (0.92 + 0.16 * @gr_layers)",
+          "c = lerp(c, set(0.50, 0.36, 0.24), 0.25 * @gr_rust)",
+          "@Rock_C = c",
+          "@Rock_h = fac + fac2 - 0.05 * jn - 0.012 * jn2 - 0.003 * hair + rg + 0.0015 * lich",
+          "@Rock_r = clamp(0.70 + 0.12 * jn + 0.12 * lich - 0.18 * @gr_streaks - 0.06 * (gk > 0.45) * (gk < 0.7), 0.3, 1)",
+          "@Rock_m = 0 * x"]
+    # ── Forest floor: 2 m. Soil with pebbles, four layers of leaves (shape, midrib, veins, curl), pine needles,
+    # twigs, moss cushions, dark damp hollows
+    L += ["# ── Forest floor (2 m tile)",
+          "sn = pnoise(set(x * 24, y * 24, 20.1), 24)",
+          "sf = pnoise(set(x * 300, y * 300, 20.7), 300)",
+          "c = set(0.21, 0.16, 0.12) * (0.75 + 0.4 * sn) * (0.9 + 0.2 * sf)",
+          "h = 0.006 * sn + 0.001 * sf",
+          "pw = pworley(set(x * 44, y * 44, 21.3), 44)",
+          "pd = pw.x / (0.25 + 0.15 * rand(pw.z * 4.1))",
+          "peb = where(rand(pw.z * 7.7) < 0.12, sqrt(clamp(1 - pd * pd, 0, 1)), 0 * pd)",
+          "c = lerp(c, set(0.46, 0.44, 0.40) * (0.8 + 0.4 * rand(pw.z * 2.9)), smoothstep(0.0, 0.2, peb))",
+          "h = max(h, 0.008 * peb)"]
+    for i, (sc, z, lift, age) in enumerate(((14, 22.1, 0.004, 0.5), (19, 23.3, 0.007, 0.62), (26, 24.5, 0.010, 0.76),
+                                             (34, 25.7, 0.013, 0.9))):
+        L += [f"wc = pworley(set(x * {sc}, y * {sc}, {z}), {sc})",
+              f"dv = pworley_dir(set(x * {sc}, y * {sc}, {z}), {sc})",
+              "a = rand(wc.z * 5.1) * 2 * PI",
+              "lx = dv.x * cos(a) + dv.y * sin(a)",
+              "ly = 0 - dv.x * sin(a) + dv.y * cos(a)",
+              "s = 0.7 + 0.45 * rand(wc.z * 2.3)",
+              "ex = lx / (0.62 * s)",
+              "wd = 0.34 * s * (1 - 0.55 * ex * ex) * (1 + 0.25 * ex)",
+              "r = sqrt(ex * ex + pow(ly / max(wd, 0.02), 2) * 0.35)",
+              "on = (rand(wc.z * 3.7) > 0.12) * (1 - smoothstep(0.9, 1.0, max(abs(ex), abs(ly) / max(wd, 0.02))))",
+              "rib = 1 - smoothstep(0.0, 0.025, abs(ly))",
+              "vein = (1 - smoothstep(0.0, 0.03, abs(frac((lx * 2.2 - abs(ly) * 2.6) * 3.0) - 0.5) - 0.44)) * (1 - rib)",
+              "k = rand(wc.z * 9.9)",
+              "lc = where(k < 0.3, set(0.46, 0.32, 0.20), where(k < 0.5, set(0.54, 0.40, 0.22), where(k < 0.75, set(0.34, 0.25, 0.17), where(k < 0.88, set(0.58, 0.50, 0.33), set(0.24, 0.19, 0.14)))))",
+              "spot = smoothstep(0.6, 0.75, pnoise(set(x * 160, y * 160, wc.z * 0 + %.1f), 160))" % (z + 0.5),
+              f"lc = lc * (1 - 0.3 * rib) * (1 - 0.12 * vein) * (1 - 0.35 * spot) * {age}",
+              "curl = 0.004 * ex * ex + 0.003 * abs(ly) / max(wd, 0.02)",
+              "c = lerp(c, lc, on)",
+              f"h = lerp(h, {lift} + curl + 0.0008 * rib, on)"]
+    L += ["# pine needles: thin, long, in all directions, on top",
+          "nw = pworley(set(x * 30, y * 30, 27.1), 30)",
+          "nd = pworley_dir(set(x * 30, y * 30, 27.1), 30)",
+          "na = rand(nw.z * 6.1) * 2 * PI",
+          "nx = nd.x * cos(na) + nd.y * sin(na)",
+          "ny = 0 - nd.x * sin(na) + nd.y * cos(na)",
+          "ndl = (rand(nw.z * 2.2) < 0.45) * (1 - smoothstep(0.5, 0.95, abs(nx))) * (1 - smoothstep(0.012, 0.03, abs(ny)))",
+          "c = lerp(c, set(0.52, 0.36, 0.20) * (0.8 + 0.4 * rand(nw.z * 8.3)), ndl)",
+          "h = max(h, 0.016 * ndl)",
+          "# twigs: the edges of a coarse cell network where a mask lets them through",
+          "tw = pworley(set(x * 5 + 0.3 * sn, y * 5 + 0.3 * sn, 28.3), 5)",
+          "twig = (1 - smoothstep(0.0, 0.010, tw.y - tw.x)) * smoothstep(0.55, 0.65, pnoise(set(x * 6, y * 6, 28.9), 6))",
+          "c = lerp(c, set(0.30, 0.22, 0.15) * (0.85 + 0.3 * sf), twig)",
+          "h = max(h, 0.02 * twig)",
+          "# moss cushions: fine bumpy green, in patches",
+          "mm = smoothstep(0.66, 0.74, pnoise(set(x * 7, y * 7, 29.5), 7) + 0.2 * (pnoise(set(x * 24, y * 24, 30.1), 24) - 0.5))",
+          "mf = pnoise(set(x * 400, y * 400, 30.7), 400)",
+          "mcol = lerp(set(0.22, 0.28, 0.10), set(0.36, 0.40, 0.15), pnoise(set(x * 30, y * 30, 31.3), 30)) * (0.75 + 0.5 * mf)",
+          "c = lerp(c, mcol, mm)",
+          "h = lerp(h, 0.022 + 0.004 * mf + 0.006 * sn, mm)",
+          "# damp hollows: darker, smoother",
+          "wet = 1 - smoothstep(0.003, 0.009, h)",
+          "@Forest_C = c * (1 - 0.3 * wet)",
+          "@Forest_h = h",
+          "@Forest_r = clamp(0.88 - 0.3 * wet + 0.05 * mm, 0.3, 1)",
+          "@Forest_m = 0 * x"]
+    # ── Cobbles: 2 m. Rounded stones in warped cells, three rock types, polished crowns, chipped rims, sand and soil
+    # in the joints with moss and damp
+    L += ["# ── Cobbles (2 m tile)",
+          "wx = 0.25 * (pnoise(set(x * 22, y * 22, 40.1), 22) - 0.5)",
+          "wy = 0.25 * (pnoise(set(x * 22, y * 22, 40.7), 22) - 0.5)",
+          "cw = pworley(set(x * 11 + wx, y * 11 + wy, 41.3), 11)",
+          "e = cw.y - cw.x + 0.06 * (pnoise(set(x * 90, y * 90, 41.9), 90) - 0.5)",
+          "st = smoothstep(0.05, 0.12, e)",
+          "dome = sqrt(clamp(e * 2.6, 0, 1))",
+          "k = rand(cw.z * 17.0)",
+          "k2 = rand(cw.z * 5.3)",
+          "sg = pnoise(set(x * 600, y * 600, 42.5), 600)",
+          "sm = pnoise(set(x * 60, y * 60, 43.1), 60)",
+          "scol = where(k < 0.45, set(0.55, 0.54, 0.52), where(k < 0.75, set(0.60, 0.52, 0.42), where(k < 0.9, set(0.36, 0.36, 0.37), set(0.66, 0.63, 0.58))))",
+          "scol = scol * (0.85 + 0.3 * k2) * (0.9 + 0.12 * sg) * (0.92 + 0.16 * sm)",
+          "# speckled grain on the granite ones",
+          "sp = pworley(set(x * 380, y * 380, 44.3), 380)",
+          "scol = scol * where(k < 0.45, where(rand(sp.z) < 0.15, 0.55, 1.05), 1.0)",
+          "crown = smoothstep(0.45, 0.9, dome)",
+          "scol = scol * (0.9 + 0.18 * crown)",
+          "jc = lerp(set(0.48, 0.42, 0.32), set(0.26, 0.21, 0.15), smoothstep(0.3, 0.7, pnoise(set(x * 16, y * 16, 45.1), 16)))",
+          "jc = jc * (0.8 + 0.4 * pnoise(set(x * 500, y * 500, 45.7), 500))",
+          "moss = (1 - st) * smoothstep(0.5, 0.65, pnoise(set(x * 9, y * 9, 46.3), 9) + 0.2 * (pnoise(set(x * 120, y * 120, 46.9), 120) - 0.5))",
+          "jc = lerp(jc, set(0.28, 0.36, 0.11) * (0.8 + 0.4 * sg), moss)",
+          "c = lerp(jc, scol, st)",
+          "# rims: a thin dark contact line, a few chips",
+          "rim = smoothstep(0.03, 0.07, e) * (1 - smoothstep(0.07, 0.11, e))",
+          "c = c * (1 - 0.35 * rim)",
+          "damp = smoothstep(0.55, 0.7, pnoise(set(x * 5, y * 5, 47.5), 5))",
+          "c = c * (1 - 0.35 * damp * (1 - 0.6 * st))",
+          "@Cobble_C = c",
+          "@Cobble_h = st * (0.022 + 0.03 * dome * (0.75 + 0.5 * k2)) + 0.004 * sm * st + 0.002 * (1 - st) * sg + 0.004 * moss",
+          "@Cobble_r = clamp(lerp(0.95 - 0.1 * moss, 0.74 - 0.16 * crown, st) - 0.2 * damp, 0.35, 1)",
+          "@Cobble_m = 0 * x"]
+    # ── Wall: 3 m. Seven courses of limestone ashlar (4 or 5 blocks a course), tooled faces, a pitched bulge,
+    # chipped arrises, mortar 1.5 cm back; stains, efflorescence on the mortar, moss on some joints
+    L += ["# ── Wall (3 m tile)",
+          "ry = y * 7",
+          "ri = floor(ry)",
+          "rf = ry - ri",
+          "nb = where(rand(ri * 3.7 + 0.4) < 0.5, 4, 5)",
+          "rx = x * nb + rand(ri * 1.37 + 0.21)",
+          "ci = floor(rx)",
+          "cf = rx - ci",
+          "ci = ci - nb * floor(ci / nb)",
+          "bid = ri * 11.0 + ci",
+          "ed = min(min(cf, 1 - cf) * 3.0 / nb, min(rf, 1 - rf) * 3.0 / 7) + 0.006 * (pnoise(set(x * 120, y * 120, 60.1), 120) - 0.5)",
+          "blk = smoothstep(0.006, 0.010, ed)",
+          "chip = smoothstep(0.35, 0.65, pnoise(set(x * 45, y * 45, 60.7), 45))",
+          "arr = clamp((ed - 0.006) / (0.02 + 0.02 * chip), 0, 1)",
+          "arr = arr * arr * (3 - 2 * arr)",
+          "bul = sqrt(clamp(ed / 0.12, 0, 1))",
+          "ta = rand(bid * 2.9) * PI",
+          "tool = 0.5 + 0.5 * sin(2 * PI * ((cf * 3.0 / nb) * cos(ta) + (rf * 3.0 / 7) * sin(ta)) * 90)",
+          "tex_ = pnoise(set(x * 240, y * 240, 61.3), 240)",
+          "tf = pnoise(set(x * 700, y * 700, 61.9), 700)",
+          "kb = rand(bid * 7.1)",
+          "bc = lerp(set(0.70, 0.66, 0.58), set(0.80, 0.76, 0.66), kb) * (0.9 + 0.15 * tex_) * (0.95 + 0.08 * tf)",
+          "bc = where(rand(bid * 4.3) > 0.88, bc * set(0.96, 0.91, 0.84), bc)",
+          "bc = bc * (0.96 + 0.06 * tool) * (0.85 + 0.15 * arr)",
+          "mc = set(0.62, 0.60, 0.55) * (0.85 + 0.3 * pnoise(set(x * 300, y * 300, 62.5), 300))",
+          "eff = smoothstep(0.6, 0.75, pnoise(set(x * 12, y * 12, 63.1), 12))",
+          "mc = lerp(mc, set(0.86, 0.85, 0.82), 0.6 * eff)",
+          "mos = (1 - blk) * smoothstep(0.6, 0.72, pnoise(set(x * 8, y * 8, 63.7), 8))",
+          "mc = lerp(mc, set(0.25, 0.32, 0.10), mos)",
+          "c = lerp(mc, bc, blk)",
+          "c = c * (1 - 0.35 * @gr_streaks) * (0.9 + 0.2 * @gr_layers)",
+          "c = lerp(c, set(0.30, 0.30, 0.24), 0.35 * @gr_mold * blk)",
+          "@Wall_C = c",
+          "@Wall_h = blk * (0.015 + 0.01 * arr + 0.008 * bul + 0.0006 * tool + 0.0015 * tex_) + (1 - blk) * (0.001 * tf + 0.002 * mos)",
+          "@Wall_r = clamp(lerp(0.92, 0.78 - 0.08 * kb, blk) - 0.2 * @gr_streaks, 0.3, 1)",
+          "@Wall_m = 0 * x"]
+    return "\n".join(L) + "\n"
+
+
+def showcase_finish_code():
+    """Second wrangle (the whole image at once: the height ranges are global): the linear base colour, the 0..1
+    height for blending and parallax, and the colour with the ambient occlusion in for the terrain layers."""
+    L = []
+    for n, _, _ in SHOWCASE:
+        L += [f"@{n}_basecolor = pow(clamp(@{n}_C, 0, 1), 2.2)",
+              f"@{n}_b = (@{n}_h - @{n}_h.min()) / max(@{n}_h.max() - @{n}_h.min(), 1e-6)",
+              f"@{n}_lay = @{n}_basecolor * (0.45 + 0.55 * @{n}_ao)",
+              f"@{n}_roughness = @{n}_r",
+              f"@{n}_metallic = @{n}_m"]
+    L += ["# the detail normal's relief: a 0.5 m tile of fine grit (512 repeats of it would not show)",
+          "@micro_h = 0.0006 * pnoise(set(@u * 64, @v * 64, 70.1), 64) + 0.0003 * pnoise(set(@u * 256, @v * 256, 70.7), 256)"]
+    return "\n".join(L) + "\n"
+
+
+def showcase_textures():
+    lines = ["basecolor = @{material}_base"]
+    for k, (n, size, _) in enumerate(SHOWCASE, 1):
+        lines += [f"layer{k} = @{n}_lay", f"layer{k}_normal = @{n}_N", f"layer{k}_rough = @{n}_roughness",
+                  f"layer{k}_height = @{n}_b", f"layer{k}_size = {size:g}"]
+    lines += ["layer_weights = @{material}_w", "layer_blend = 0.25", "layer_antitile = 0.3",
+              "layer_macro = @{material}_macro", f"layer_parallax = {SHOWCASE_PARALLAX:g}",
+              "detail_normal1 = @micro_N", "detail_weights = @{material}_dw", "detail_triplanar = 0.5"]
+    return "\n".join(lines)
+
+
+SHOWCASE_GROUND = (
+    "# the 24 m patch: x east, v north (world z = -v); a cobbled path winding north to the wall, two rock outcrops,\n"
+    "# forest floor between\n"
+    "X = (@u - 0.5) * 24\n"
+    "Z = (0.5 - @v) * 24\n"
+    "n1 = pnoise(set(@u * 3, @v * 3, 1.1), 3)\n"
+    "n2 = pnoise(set(@u * 12, @v * 12, 2.3), 12)\n"
+    "n3 = pnoise(set(@u * 40, @v * 40, 3.7), 40)\n"
+    "pc = X - 0.9 * sin(Z * 0.28)\n"
+    "path = 1 - smoothstep(1.1, 1.6, abs(pc) + 0.3 * (n3 - 0.5) + 0.3 * (n2 - 0.5))\n"
+    "r1 = sqrt(pow(X - 5.0, 2) + pow(Z + 2.0, 2)) / 3.2\n"
+    "r2 = sqrt(pow(X + 6.0, 2) + pow(Z + 6.5, 2)) / 3.8\n"
+    "rk = 1 - smoothstep(0.6, 1.0, min(r1, r2) + 0.45 * (n2 - 0.5) + 0.15 * (n3 - 0.5))\n"
+    "rk = rk * (1 - path)\n"
+    "hill = 0.5 * n1 + 0.12 * n2 + 0.03 * n3\n"
+    "out = 1.6 * pow(clamp(1 - min(r1, r2), 0, 1), 0.7) * (0.8 + 0.4 * n2)\n"
+    "@C = lerp(hill + out * rk, 0.25 + 0.3 * n1, path * 0.9)\n"
+    "# the layer weights: rock, forest floor, cobbles (the wall's channel unused on the ground)\n"
+    "@ground_w = set(rk, (1 - rk) * (1 - path), path, 0 * X)\n"
+    "@wall_w = set(0 * X, 0 * X, 0 * X, 1 + 0 * X)\n"
+    "# macro variation (mean 1): broad warm / cool and light / dark drifts, the ground damper along the path\n"
+    "m1 = pnoise(set(@u * 2, @v * 2, 5.1), 2)\n"
+    "m2 = pnoise(set(@u * 6, @v * 6, 5.9), 6)\n"
+    "damp = smoothstep(1.4, 2.4, abs(pc)) * (1 - smoothstep(2.4, 3.8, abs(pc)))\n"
+    "@ground_macro = (0.86 + 0.28 * m1) * set(1 + 0.08 * (m2 - 0.5), 1, 1 - 0.1 * (m2 - 0.5)) * (1 - 0.15 * damp)\n"
+    "@wall_macro = (0.9 + 0.2 * m2) + 0 * set(X, X, X)\n"
+    "@ground_base = set(0.1, 0.08, 0.06) + 0 * X\n"
+    "@wall_base = @ground_base\n"
+    "@ground_dw = set(1 + 0 * X, 0 * X, 0 * X, 0 * X)\n"
+    "@wall_dw = @ground_dw\n")
+
+
+def material_showcase():
+    g = Graph()
+    W = 360
+    A, B, C, D, E = (Col(g, x, width=W) for x in (0, 440, 880, 1320, 1760))
+    F = Col(g, 2200, width=560)
+    A.note((
+        "Four tileable materials at **2048²** (the Rock tile is 4 m, 512 px a metre; Forest floor and Cobbles 2 m, "
+        "1024 px a metre; the Wall 3 m), built the way a material artist layers one in Substance: big forms, then "
+        "medium, then fine (fractures, leaves, chisel marks, mineral grain), relief **in metres** first and colour "
+        "from it.\n\n" + "".join(f"  {n:<7} {s:g} m  {t}\n" for n, s, t in SHOWCASE) +
+        "\n① One wrangle draws the four (each rows_per_pass at a time); Height to Normal / AO with World Size = the "
+        "tile; the second wrangle makes the linear base colour, the 0..1 height and the AO-darkened layer colour.\n\n"
+        "② Spheres: the four in a studio, PBR (ORM) shading. The UVs are 1 UV = one tile.\n\n"
+        "③ The ground: a 24 m patch (a cobbled path, two rock outcrops, forest floor) and a wall, shaded as an "
+        "engine's landscape material: the maps world-projected from three axes, **blended by height** (cobbles and "
+        "rock edges show through at a seam), the repeat broken up (antitile), a **macro** map, a **detail normal** "
+        "(0.5 m of fine grit over everything) and **parallax** "
+        f"({SHOWCASE_PARALLAX * 100:g} cm): at a grazing view the stones stand up instead of lying painted on.\n\n"
+        "Three views: eye height along the path at a low sun, the same without parallax (to compare), and a "
+        "three-quarter view from above. Written: output/pcg/showcase/T_<material>_<map>.png"),
+        h=760, title="Material showcase (read me first)", w=W)
+
+    # ① the materials
+    cv = B("PCG_COPNoise", title=f"Canvas ({SHOWCASE_RES}², one tile)", resolution_x=SHOWCASE_RES,
+           resolution_y=SHOWCASE_RES, amplitude=0.0, bias=0.0)
+    prev = cv
+    for ln_, node_, kw_ in GRUNGE:
+        if ln_ in ("gr_streaks", "gr_rust", "gr_mold", "gr_layers"):
+            gn_ = B(node_, title=f"Wear: {ln_[3:]}", out_layer=ln_, **kw_)
+            g.link(prev, "cop", gn_, "cop")
+            prev = gn_
+    mw = B("PCG_COPWrangle", title="Rock / forest floor / cobbles / wall", code=showcase_code(), rows_per_pass=256)
+    g.link(prev, "cop", mw, "cop")
+    prev = mw
+    for n, size, _ in SHOWCASE:
+        hn = C("PCG_COPHeightToNormal", title=f"{n}: normal", layer=f"{n}_h", strength=1.0, world_size=size,
+               tile=True, out_layer=f"{n}_N")
+        g.link(prev, "cop", hn, "cop")
+        ao = C("PCG_COPHeightToAO", title=f"{n}: AO", layer=f"{n}_h", strength=1.0, world_size=size,
+               radius=20.0, tile=True, out_layer=f"{n}_ao")
+        g.link(hn, "cop", ao, "cop")
+        prev = ao
+    fw = C("PCG_COPWrangle", title="Base colour (linear), 0..1 height, layer colour", code=showcase_finish_code())
+    g.link(prev, "cop", fw, "cop")
+    mn = C("PCG_COPHeightToNormal", title="Detail normal (0.5 m of grit)", layer="micro_h", strength=1.0,
+           world_size=0.5, tile=True, out_layer="micro_N")
+    g.link(fw, "cop", mn, "cop")
+    keep = " ".join(f"{n}_{s}" for n, _, _ in SHOWCASE for s in ("basecolor", "lay", "N", "ao", "roughness",
+                                                                  "metallic", "b"))
+    lib = C("PCG_COPLayerEdit", title="The materials", op="keep", spec=keep + " micro_N")
+    g.link(mn, "cop", lib, "cop")
+    for n, _, _ in SHOWCASE:
+        for chn, suf, kw in ((f"{n}_basecolor", "BaseColor", dict(encode="srgb")),
+                             (f"{n}_N", "Normal_GL", dict(remap="signed")),
+                             (f"{n}_ao {n}_roughness {n}_metallic", "ORM", {}),
+                             (f"{n}_b", "Height", dict(bit_depth="16"))):
+            wf_ = D("PCG_COPWriteFile", title=f"{n}: {suf}", filename=f"pcg/showcase/T_{n}_{suf}", channels=chn,
+                    format="png", **{"bit_depth": "8", **kw})
+            g.link(lib, "cop", wf_, "cop")
+
+    # ② spheres in a studio
+    parts = []
+    for i, (n, size, _) in enumerate(SHOWCASE):
+        sp = E("PCG_Sphere", title=f"Sphere: {n}", radius=0.5, cols=96, rows=64, center_x=-1.8 + 1.2 * i,
+               center_y=0.5)
+        uvp = E("PCG_UVProject", title=f"{n}: spherical, about 1 UV = {size:g} m", mode="spherical", fit_to_01=True,
+                scale_u=float(max(round(math.pi / size), 1)),
+                scale_v=float(max(round(math.pi / size), 1)) / 2)
+        g.link(sp, "geo", uvp, "geo")
+        mt = E("PCG_Wrangle", title=f"Material: {n}", run_over="prim", code=f's@material = "{n}"')
+        g.link(uvp, "geo", mt, "geo")
+        parts.append(mt)
+    sph = E("PCG_Merge", title="Four spheres")
+    for i, p in enumerate(parts):
+        g.link(p, "geo", sph, f"geo{i + 1}")
+    ps = F("PCG_PreviewImage", title="Spheres: studio, PBR", width=1600, height=520, elevation=8.0, azimuth=0.0,
+           shading="color", look="studio",
+           textures="basecolor = @{material}_basecolor\nnormal = @{material}_N\n"
+                    "orm = @{material}_ao {material}_roughness {material}_metallic")
+    g.link(sph, "geo", ps, "geo")
+    g.link(lib, "cop", ps, "textures_cop")
+    pvs = F("PreviewImage", title="The four on spheres", size=[560, 240])
+    g.link(ps, "image", pvs, "images")
+
+    # ③ the ground patch and the wall
+    gc_ = D("PCG_COPNoise", title="Ground canvas (512², 24 m)", resolution_x=512, resolution_y=512, amplitude=0.0,
+            bias=0.0)
+    gw = D("PCG_COPWrangle", title="Ground: height, layer weights, macro", code=SHOWCASE_GROUND)
+    g.link(gc_, "cop", gw, "cop")
+    gm = D("PCG_COPHeightfieldToMesh", title="Ground mesh (24 m, 5 cm a quad)", world_size=24.0, step=1)
+    g.link(gw, "cop", gm, "cop")
+    gmt = D("PCG_Wrangle", title="Material: ground", run_over="prim", code='s@material = "ground"')
+    g.link(gm, "geo", gmt, "geo")
+    wb = E("PCG_Box", title="Wall: 9 × 3.2 × 0.6 m", size_x=9.0, size_y=3.6, size_z=0.6, cx=0.0, cy=1.2, cz=-9.5,
+           div_x=8, div_y=4, div_z=2)
+    wmt = E("PCG_Wrangle", title="Material: wall", run_over="prim", code='s@material = "wall"')
+    g.link(wb, "geo", wmt, "geo")
+    scn = E("PCG_Merge", title="Ground + wall")
+    g.link(gmt, "geo", scn, "geo1")
+    g.link(wmt, "geo", scn, "geo2")
+    tx = showcase_textures()
+    views = (("Eye height, along the path", (0.6, 1.6, 8.5, -0.4, -0.6, -9.0), 50.0, tx),
+             ("Same, parallax off", (0.6, 1.6, 8.5, -0.4, -0.6, -9.0), 50.0,
+              tx.replace(f"layer_parallax = {SHOWCASE_PARALLAX:g}", "layer_parallax = 0")),
+             ("Three-quarter, from above", (9.0, 7.5, 9.0, 0.0, 0.4, -2.0), 45.0, tx))
+    for title, (ex, ey, ez, tx_, ty_, tz_), fov, tex in views:
+        cam = F("PCG_Camera", title=f"Camera: {title.lower()}", projection="perspective", mode="look_at",
+                resolution_x=1600, resolution_y=900, fov=fov, eye_x=ex, eye_y=ey, eye_z=ez, target_x=tx_,
+                target_y=ty_, target_z=tz_)
+        pr = F("PCG_PreviewImage", title=title, width=1600, height=900, shading="color", look="outdoor",
+               textures=tex, sun_elevation=18.0, sun_azimuth=300.0, haze=0.4, clouds=0.2, cloud_seed=2,
+               ground_plane=False, emit_attrib="", exposure=1.2, grade="natural")
+        g.link(scn, "geo", pr, "geo")
+        g.link(gw, "cop", pr, "textures_cop")
+        g.link(lib, "cop", pr, "detail_cop")
+        g.link(cam, "cam", pr, "camera")
+        pv = F("PreviewImage", title=f"View: {title.lower()}", size=[560, 340])
+        g.link(pr, "image", pv, "images")
     return g
 
 
@@ -7936,6 +8396,7 @@ WORKFLOWS = {"pcg_terrain_to_ai_texture": terrain_to_ai,
              "pcg_prod_world_tiles_quick": lambda: world_tiles(quick=True),
              "pcg_prod_modular_city": modular_city,
              "pcg_prod_material_library": material_library,
+             "pcg_prod_material_showcase": material_showcase,
              "pcg_h22_new_nodes": h22_new_nodes,
              **TUTORIALS}
 

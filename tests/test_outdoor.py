@@ -656,5 +656,135 @@ check("  natural: grey stays nearly neutral (channels within 4%), black stays bl
       sat(gy1) < 0.04 and gN_[-5, 4].max() < 0.01 and gN_[-7, 4].mean() > gn_[-7, 4].mean() * 1.1,
       (round(float(sat(gy1)), 3), float(gN_[-5, 4].max()), float(gn_[-7, 4].mean()), float(gN_[-7, 4].mean())))
 
+print("\n[11. Reused surfaces]")
+# shots of one scene from one camera in other light reuse the surfaces (rasterized, textured): the same image as a
+# render without the cache, bit for bit; another geometry, camera or weather is not served stale buffers
+_cg = build.box()
+_cg.set(POINT, "Cd", np.tile(np.array([[0.6, 0.3, 0.2]], np.float32), (_cg.npoints, 1)))
+_ccam = R.camera(None, "perspective", eye=(2.2, 1.4, 3.0), target=(0.1, 0.0, -0.1), fov=40)
+_kw = dict(cam=_ccam, ssaa=1, sky_samples=8)
+
+
+def _st():
+    return [n_ for n_, _ in O.LAST_STAGES]
+
+
+os.environ["PCG_OUTDOOR_CACHE"] = "0"
+O.clear_surface_cache()
+ref_a = O.render_outdoor(_cg, 64, 48, sun_elev=40, **_kw)
+ref_b = O.render_outdoor(_cg, 64, 48, sun_elev=10, sun_azim=60, wetness=1.0, ground_color=(0.7, 0.7, 0.72), **_kw)
+os.environ["PCG_OUTDOOR_CACHE"] = "1"
+O.clear_surface_cache()
+c_a = O.render_outdoor(_cg, 64, 48, sun_elev=40, **_kw)
+first = _st()
+c_b = O.render_outdoor(_cg, 64, 48, sun_elev=10, sun_azim=60, wetness=1.0, ground_color=(0.7, 0.7, 0.72), **_kw)
+second = _st()
+c_a2 = O.render_outdoor(_cg, 64, 48, sun_elev=40, **_kw)
+check("the second shot (other sun, wet, another ground colour) reuses the first one's surfaces; both bit for bit as without the cache",
+      "rasterize" in first and "rasterize" not in second and any("reused" in n_ for n_ in second)
+      and np.array_equal(c_a, ref_a) and np.array_equal(c_b, ref_b), (first, second))
+check("  the wet shot did not change the reused buffers: the dry shot again is the same image",
+      np.array_equal(c_a2, c_a))
+_cg2 = _cg.copy()
+_cg2.set(POINT, "Cd", np.tile(np.array([[0.2, 0.3, 0.6]], np.float32), (_cg.npoints, 1)))
+c_c = O.render_outdoor(_cg2, 64, 48, sun_elev=40, **_kw)
+_c3 = dict(_ccam)
+_c3["eye"] = np.asarray(_ccam["eye"]) + np.asarray(_ccam["right"]) * 0.3
+O.render_outdoor(_cg2, 64, 48, sun_elev=40, **_kw)
+c_d = O.render_outdoor(_cg2, 64, 48, sun_elev=40, **dict(_kw, cam=_c3))
+check("  negative controls: another colour (a new Cd array) and another camera are rendered afresh",
+      "rasterize" in _st() and not np.array_equal(c_c, c_a) and not np.array_equal(c_d, c_c))
+# two slots (the default): two cameras' shots interleaved all reuse; one slot: the other camera's shot evicts it
+for slots_, want_ in (("2", True), ("1", False)):
+    os.environ["PCG_OUTDOOR_CACHE_SLOTS"] = slots_
+    O.clear_surface_cache()
+    O.render_outdoor(_cg, 64, 48, sun_elev=40, **_kw)
+    O.render_outdoor(_cg, 64, 48, sun_elev=40, **dict(_kw, cam=_c3))
+    O.render_outdoor(_cg, 64, 48, sun_elev=20, **_kw)
+    check(f"  {slots_} slot(s): the first camera's second shot {'reuses' if want_ else 'does not reuse'} its surfaces",
+          ("rasterize" not in _st()) == want_, _st())
+os.environ.pop("PCG_OUTDOOR_CACHE_SLOTS", None)
+O.clear_surface_cache()
+os.environ["PCG_OUTDOOR_CACHE"] = "0"
+
+print("\n[12. alpha_shadow_cutout: a cut-out card's shadow, cut out]")
+# a 2 m card 1.5 m over a plate, its alpha opaque on the west half (u < 0.5) and clear on the east; the sun at 35
+# degrees, from the south. Under the shadow of the opaque half the ground is dark, under the clear half's lit; the
+# controls: without alpha_shadow* the card casts nothing (both lit), with alpha_shadow it casts whole (both dark)
+from comfyui_pcg.geo.cop.core import CopImage as _CI12
+from comfyui_pcg.geo.core import PRIM as _PR12
+c12 = _CI12(64, 64)
+a12 = np.zeros((64, 64, 1), np.float32)
+a12[:, :32] = 1.0
+c12.set("M_Grass_alpha", a12)
+c12.set("M_Grass_C", np.full((64, 64, 3), 0.3, np.float32))
+c12.set("ground_C", np.full((64, 64, 3), 0.6, np.float32))
+cd12 = build.grid(size_x=2.0, size_z=2.0, cols=1, rows=1)
+P12 = np.asarray(cd12.get(POINT, "P"), np.float32)
+cd12.set(POINT, "P", np.c_[P12[:, 0], np.full(len(P12), 1.5, np.float32), P12[:, 2]])
+cd12.set(POINT, "uv", np.c_[(P12[:, 0] + 1) / 2, (1 - P12[:, 2]) / 2, np.zeros(len(P12))].astype(np.float32))
+cd12.set_string(_PR12, "material", np.full(cd12.nprims, "M_Grass"))
+pl12 = build.grid(size_x=12.0, size_z=12.0, cols=4, rows=4)
+pl12.set(POINT, "uv", np.zeros((pl12.npoints, 3), np.float32))
+pl12.set_string(_PR12, "material", np.full(pl12.nprims, "ground"))
+sc12 = _ops.merge(pl12, cd12)
+L12 = O.sun_dir(35.0, 0.0)                        # toward the sun: +z (south), up
+sh12 = 1.5 / L12[1] * L12[[0, 2]]                  # the card's shadow lies this far from under it, away from the sun
+cam12 = R.camera(None, "perspective", eye=[0.0, 30.0, 0.01], target=[0, 0, 0], fov=20)
+TX12 = "basecolor = @{material}_C\nalpha = @{material}_alpha\n"
+def at12(x, z, W=96):
+    sx, sy, _ = R.project(dict(cam12, xres=W, yres=W), np.array([[x, 0.0, z]]))
+    return round(float(sy[0])), round(float(sx[0]))
+def lum12(img, x, z):
+    i, j = at12(x, z)
+    return float(img[::-1][i - 1:i + 2, j - 1:j + 2].mean())
+pts12 = {"opaque": (-0.5 - sh12[0], -sh12[1]), "clear": (0.5 - sh12[0], -sh12[1]), "open": (4.0, 4.0)}
+res12 = {}
+for comp in ("cpu", "torch_cpu") if _have_torch else ("cpu",):
+    for nm_, ex_ in (("none", ""), ("whole", "alpha_shadow = M_Grass"), ("cutout", "alpha_shadow_cutout = M_Grass")):
+        im_ = O.render_outdoor(sc12, 96, 96, cam=cam12, ssaa=1, haze=0.0, clouds=0.0, sky_samples=0, ground=False,
+                               tex_cop=c12, textures=TX12 + ex_, sun_elev=35.0, sun_azim=0.0, compute=comp)
+        res12[(comp, nm_)] = {k_: lum12(im_, *v_) for k_, v_ in pts12.items()}
+for comp in ("cpu", "torch_cpu") if _have_torch else ("cpu",):
+    n_, w_, c_ = (res12[(comp, k_)] for k_ in ("none", "whole", "cutout"))
+    check(f"{comp}: the cut-out card's shadow: dark under its opaque half, lit under the clear half (as open ground); "
+          "controls: no shadow without alpha_shadow*, a whole one with alpha_shadow",
+          c_["opaque"] < 0.75 * c_["open"] and c_["clear"] > 0.9 * c_["open"]
+          and n_["opaque"] > 0.9 * n_["open"] and w_["clear"] < 0.75 * w_["open"],
+          {k_: {a_: round(b_, 3) for a_, b_ in v_.items()} for k_, v_ in (("none", n_), ("whole", w_), ("cutout", c_))})
+
+print("\n[13. Water banks: the bed through shallow water, foam at the bank]")
+# a ground sloping down to the east (y = -x / 4) under a water plane at y = 0: over x < 0 the ground is above it
+# (the bank), over x > 0 the water deepens 25 cm a metre. Seen from above, 1 m out (0.25 m deep) the bed shows:
+# brighter and redder than the same water with nothing under it; 10 m out (2.5 m deep) it does not (the control:
+# there the two renders match)
+from comfyui_pcg.geo.core import PRIM as _PR13
+gr13 = build.grid(size_x=24.0, size_z=12.0, cols=24, rows=12)
+Pg13 = np.asarray(gr13.get(POINT, "P"), np.float32)
+gr13.set(POINT, "P", np.c_[Pg13[:, 0], -Pg13[:, 0] / 4.0, Pg13[:, 2]])
+gr13.set_string(_PR13, "material", np.full(gr13.nprims, "ground"))
+wa13 = build.grid(size_x=24.0, size_z=12.0, cols=4, rows=2)
+wa13.set_string(_PR13, "material", np.full(wa13.nprims, "sea"))
+wa13.set(POINT, "Cd", np.tile(np.array([[0.03, 0.07, 0.08]], np.float32), (wa13.npoints, 1)))
+cam13 = R.camera(None, "perspective", eye=[0.0, 40.0, 20.0], target=[0, 0, 0], fov=30)
+k13 = dict(cam=cam13, ssaa=1, haze=0.0, clouds=0.0, sky_samples=0, ground=False, textures="water = sea",
+           sun_elev=50.0, sun_azim=200.0)
+im13 = O.render_outdoor(_ops.merge(gr13, wa13), 96, 72, **k13)
+im13n = O.render_outdoor(wa13, 96, 72, **k13)
+
+
+def px13(img, x, z):
+    sx, sy, _ = R.project(dict(cam13, xres=96, yres=72), np.array([[x, 0.0, z]]))
+    i, j = round(float(sy[0])), round(float(sx[0]))
+    return img[::-1][i - 1:i + 2, j - 1:j + 2].reshape(-1, 3).mean(0)
+
+
+sh13, dp13, sh13n, dp13n = px13(im13, 1.0, 0.0), px13(im13, 10.0, 0.0), px13(im13n, 1.0, 0.0), px13(im13n, 10.0, 0.0)
+check("shallow water (0.25 m) shows its sandy bed: brighter and redder than the water alone; at 2.5 m deep the "
+      "bed is gone (the two renders match there)",
+      sh13.mean() > 1.5 * sh13n.mean() and (sh13[0] / sh13[2]) > (sh13n[0] / sh13n[2]) + 0.1
+      and np.abs(dp13 - dp13n).max() < 0.03,
+      (sh13.round(3).tolist(), dp13.round(3).tolist(), sh13n.round(3).tolist(), dp13n.round(3).tolist()))
+
 print(f"\n{sum(OK)}/{len(OK)} passed")
 sys.exit(0 if all(OK) else 1)

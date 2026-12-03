@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, PRIM_POLY
+from .core import Geometry, POINT, VERTEX, PRIM
 
 
 class Topology:

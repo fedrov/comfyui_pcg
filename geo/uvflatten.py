@@ -64,7 +64,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, is_string
+from .core import Geometry, POINT, VERTEX, PRIM
 from .groups import resolve, resolve_edges, edge_mask
 from .topology import topology
 

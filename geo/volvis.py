@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import DETAIL, PRIM, PRIM_VOLUME
+from .core import DETAIL, PRIM_VOLUME
 from . import vdb as _v
 
 MODES = ("smoke", "rainbow", "iso", "invisible")

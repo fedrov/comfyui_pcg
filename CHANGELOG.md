@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Geometry Preview (Outdoor), terrain layer parallax**: `layer_parallax = metres` reads each terrain layer's maps
+  where the view ray meets its height (`layerN_height` 0..1 spans that many metres; one step, the offset at most 2x
+  the height at a grazing view): stones, setts and leaf litter stand up from the ground at eye height instead of
+  lying painted on. 0 / absent = as before. The world tiles use 5 cm.
+- **Geometry Preview (Outdoor), cut-out shadows**: `alpha_shadow_cutout = materials` (wildcards) makes those
+  cut-out faces cast their shadows through the same cutout -- the cards are drawn into the sun's depth maps by the
+  rasterizer, alpha-tested, from the map's own orthographic view. A grass card shades the ground blade by blade
+  instead of as a quad (the world tiles' road view: `M_GrassCard M_GrassMeadow`).
+- **Geometry Preview (Outdoor), water banks**: where water is shallow over the geometry under it (that geometry
+  drawn again without the water faces, along the same view rays), its sandy bed shows through -- red absorbed
+  first, gone by about a metre -- and a broken line of foam runs along the bank, instead of a hard edge where the
+  water plane cuts the ground. Deep water is unchanged.
+- **New example: Material showcase** (`pcg_prod_material_showcase`): four 2048² tileable materials (granite rock
+  4 m, forest floor 2 m, river cobbles 2 m, ashlar wall 3 m) with relief in metres, normal, AO, ORM and 16-bit
+  height, on studio spheres and as terrain layers on a 24 m patch: blended by height, macro variation, a detail
+  normal, antitiling and parallax, at eye height (with a parallax-off twin to compare) and from above.
+- **Modular city, walking pedestrians**: a second figure mid-stride (legs and arms turned about the hips and
+  shoulders, hands and shoes at their ends); seven in ten of the people walking along the streets take it.
+- **Geometry Preview (Outdoor), reused surfaces**: shots of one scene from one camera in other light (the world
+  tiles' dusk, rain and snow variants beside the road view) reuse its surfaces -- rasterized, textured, the shading
+  normals -- and redo only the light, the weather and the tone: each variant about half a shot (the rain view 113 s
+  -> 67 s in the production test). The inputs are recognised by their arrays (read-only in this plugin), so another
+  geometry, camera or texture set renders afresh. Two cameras' surfaces are kept (`PCG_OUTDOOR_CACHE_SLOTS`, default 2: the city's street and air shots alternate); `PCG_OUTDOOR_CACHE=0` turns it off. The world tiles' variants are now
+  at the day shots' size (1600 x 900), from their cameras.
+- **Geometry Preview (Outdoor), near shadow cascade**: when the view runs from the camera's feet to a far horizon, a
+  second sun shadow map covers the nearest third of what is seen (blended into the far one over its edge): the
+  shadows near the camera were blocky (metre-wide texels).
 - **Ground Cover Library, Style** (appended, `blades` = as before): `cards` makes the grasses and flowers crossed
   alpha cards (three quads, two at LOD 1; material `M_GrassCard` / `M_GrassMeadow`, uv). **Leaf Card Texture**:
   two more kinds, `grass` (a tuft of blades from the bottom edge, darker at the base, some dry) and `meadow` (with
@@ -22,6 +49,23 @@ All notable changes to this project are documented here. The format follows
   world tiles' road view uses it (at exposure 1.3).
 
 ### Changed
+- **World tiles, texture resolution**: the terrain layer library is 1024² a tile (was 512²: grass 340 px a metre
+  instead of 170, rock 64-110), and the towns' building materials merged into it are made at 1024² a metre; the
+  finest octaves of the recipes, which the 512² canvas could not hold, now show at the road view. The terrain layers
+  read with `layer_parallax = 0.05`.
+- **Code layout**: the SOP and render node classes of `nodes.py` (119 of them, 7100 lines) are split by kind into
+  `nodes_sop_generate.py`, `nodes_sop_modify.py`, `nodes_sop_attribute.py`, `nodes_sop_utility.py` and
+  `nodes_render.py`; `nodes.py` is now the registry (500 lines) and imports them back, so `nodes.PCG_...`, the
+  registry and every node's inputs are unchanged (checked node by node). 91 unused imports removed. CONTRIBUTING
+  lists where things are.
+- **Docs**: the rendered pictures of the examples are WebP (22 MB of PNG -> 3.4 MB).
+- **Modular city, pedestrians and cars**: the figures are no longer boxes -- tapered legs, a torso wider at the
+  shoulders, sleeves, hands, an oval head with hair, shoes; trousers and hair coloured per person beside the top.
+  The cars' lights sit inside the bevelled body and the wheels have rims.
+- **World tiles**: the town streets' setts lie in irregular courses (each its own offset), each sett its own grey,
+  warmer or cooler, a few dark, with rounded worn tops and finer joints; the far trees' impostor cards are darker
+  toward their bottom (the lower crown in its own shade: the forests read as flat bright puffs); the grass cards
+  cast no sun shadow (a card's shadow is its whole quad, blocky squares in the near cascade).
 - **Geometry Preview, anisotropic texture filtering**: a surface seen at a grazing angle is now sampled with taps
   along the footprint's long axis (up to four, each stretched at most 2:1) instead of one tap from the short axis's
   mip, which skipped texels along the long one and folded fine patterns into moire (the paved road at the world

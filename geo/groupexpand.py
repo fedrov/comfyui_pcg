@@ -29,7 +29,7 @@ from __future__ import annotations
 import numpy as np
 
 from .core import Geometry, POINT, PRIM
-from .groups import resolve, to_point_mask, to_prim_mask
+from .groups import resolve
 from . import ramp as _ramp
 from .adjacency import distance_from, METRICS
 

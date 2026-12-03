@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, PRIM
+from .core import Geometry, POINT
 
 CONNECTIVITY = ("quadrilaterals", "rows", "columns", "rows_and_columns", "triangles",
                 "alternating_triangles", "points")

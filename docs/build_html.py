@@ -47,7 +47,7 @@ NAV = [
                   "examples/pcg_image_to_terrain.md",
                   "examples/pcg_terrain_to_ai_texture.md", "examples/pcg_prod_rock_assets.md",
                   "examples/pcg_prod_modular_city.md", "examples/pcg_prod_material_library.md",
-                  "examples/pcg_prod_world_tiles.md"]),
+                  "examples/pcg_prod_material_showcase.md", "examples/pcg_prod_world_tiles.md"]),
     ("Node reference", ["reference/README.md", "reference/houdini-index.md"]),   # + category pages, below
 ]
 SKIP_DIRS = ("dev", "pcg100", "html", "_data", "images")

@@ -31,7 +31,7 @@ import re
 
 import numpy as np
 
-from .core import POINT, PRIM, VERTEX, is_string
+from .core import PRIM, is_string
 from .groups import resolve, resolve_edges, edge_mask
 from .topology import topology, edge_angles
 from .facet import _labels, _split_points

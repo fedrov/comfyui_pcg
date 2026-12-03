@@ -40,7 +40,6 @@ import itertools
 
 import numpy as np
 
-from . import backend as bk
 
 NOISE_TYPES = ("value", "perlin", "simplex", "worley", "worley_f2f1")
 FRACTALS = ("none", "standard", "terrain", "hybrid_terrain")

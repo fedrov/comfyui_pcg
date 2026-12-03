@@ -82,7 +82,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, PRIM, DETAIL
+from .core import Geometry, POINT, PRIM
 from .groups import resolve
 from .ops import merge
 from . import spatial as _sp

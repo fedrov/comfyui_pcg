@@ -2,7 +2,7 @@
 
 Attributes are named values stored per point, per primitive, per vertex or once per geometry (detail). This tutorial creates two point attributes, edits one with a Wrangle expression, moves it from points to faces, colours by it, and turns a comparison on it into a group that drives an extrusion.
 
-![Grid extruded and coloured by the height attribute](images/tutorial_03_attributes_wrangle.png)
+![Grid extruded and coloured by the height attribute](images/tutorial_03_attributes_wrangle.webp)
 
 ## Load it
 

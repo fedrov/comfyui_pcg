@@ -77,7 +77,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, is_string
+from .core import POINT, VERTEX, PRIM, is_string
 from .divide import _gather_blocks
 
 PROJECTIONS = ("perspective", "orthographic")

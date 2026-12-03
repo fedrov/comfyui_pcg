@@ -239,7 +239,7 @@ tmpd2 = tempfile.mkdtemp(prefix="pcg_wf_")
 paths = MW.main(tmpd)
 paths2 = MW.main(tmpd2)
 check(f"all {len(paths)} workflows generated, regenerating is byte-identical",
-      len(paths) == len(MW.WORKFLOWS) == 18 and all(open(a, "rb").read() == open(b, "rb").read()
+      len(paths) == len(MW.WORKFLOWS) == 19 and all(open(a, "rb").read() == open(b, "rb").read()
                               for a, b in zip(paths, paths2)))
 import json                                              # noqa: E402
 wfs = {os.path.basename(p)[:-5]: json.load(open(p, encoding="utf-8"))
@@ -306,6 +306,14 @@ class _Img:
 
 def run(name, extra=None):
     api = MW.ui_to_api(wfs[name])
+    # the previews at one sample per pixel and 8 sky directions (the same size and content, half the time); the
+    # production test renders the big workflows at their own settings. PCG_TEST_FULL_PREVIEW=1: as saved
+    if os.environ.get("PCG_TEST_FULL_PREVIEW") != "1":
+        for v_ in api.values():
+            if v_["class_type"] == "PCG_PreviewImage":
+                v_["inputs"]["supersampling"] = 1
+                if isinstance(v_["inputs"].get("sky_samples"), int):
+                    v_["inputs"]["sky_samples"] = min(v_["inputs"]["sky_samples"], 8)
     classes = dict(MAP)
     classes["PreviewImage"] = _Img
     classes["SaveImage"] = _Img

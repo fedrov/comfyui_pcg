@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, PRIM
+from .core import POINT
 from .groups import resolve
 
 MAGNET_TYPES = ("points", "surface")

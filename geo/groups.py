@@ -24,7 +24,7 @@ import re
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, EDGE, DETAIL
+from .core import Geometry, POINT, VERTEX, PRIM
 from . import wrangle as _wr
 
 _RANGE = re.compile(r"^(-?\d+)-(-?\d+)(?::(\d+))?$")

@@ -50,7 +50,6 @@ import numpy as np
 
 from .core import Geometry, POINT, PRIM, is_string
 from .ops import prim_centers
-from .measure import prim_areas
 
 MODES = ("uniform", "proportional")
 PIECE_FROM = ("attribute", "connectivity")

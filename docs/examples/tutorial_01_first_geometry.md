@@ -2,7 +2,7 @@
 
 Builds a small tapered tower from a single box: transform it, select its top face with a group, extrude that face twice, bevel all edges, colour it, and look at the result as a rendered image and in the 3D viewport. It is the smallest complete "make something, see it" loop in comfyui_pcg.
 
-![Tapered tower rendered by Preview Image (PCG)](images/tutorial_01_first_geometry.png)
+![Tapered tower rendered by Preview Image (PCG)](images/tutorial_01_first_geometry.webp)
 
 ## Load it
 

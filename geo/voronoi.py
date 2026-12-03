@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, is_string
+from .core import Geometry, POINT, VERTEX, PRIM, is_string
 from .clip import clip_plane
 from .ops import merge
 from .polyfill import boundary_loops, fill

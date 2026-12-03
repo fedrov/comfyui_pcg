@@ -41,7 +41,7 @@ import os
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, CLASSES, freeze
+from .core import Geometry, POINT, VERTEX, PRIM, CLASSES, freeze
 
 annotations = {}
 

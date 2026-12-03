@@ -73,7 +73,6 @@ import math
 import numpy as np
 
 from .core import CopImage
-from . import backend as bk
 
 MODES = ("perspective", "top_down")
 DEPTH_KINDS = ("disparity", "depth")

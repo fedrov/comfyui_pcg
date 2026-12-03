@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT
+from .core import POINT
 from .spatial import ray_cast, tri_soup
 
 # The directions must be **truly irregular**. The first version casually used (1,1,1)/sqrt(3) -- exactly the cube's body diagonal,

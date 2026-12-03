@@ -37,10 +37,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, PRIM_POLY, is_string
+from .core import Geometry, POINT, VERTEX, PRIM, DETAIL
 from .groups import resolve
 from .topology import topology
-from .ops import prim_normals, _gather_blocks, euler_matrix, match_names
+from .ops import prim_normals, _gather_blocks, match_names
 
 
 # ═══════════════════════════════════════════════════════════════ planarize / convexity test

@@ -40,7 +40,6 @@ import zlib
 
 import numpy as np
 
-from .pixel import getn
 
 FORMATS = ("png", "exr", "raw")
 DEPTHS = ("8", "16", "32")

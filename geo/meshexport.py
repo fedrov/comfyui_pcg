@@ -43,7 +43,7 @@ import struct
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, is_string
+from .core import POINT, VERTEX, PRIM, is_string
 
 
 # ═══════════════════════════════════════════════════════════ per-corner normals / tangents

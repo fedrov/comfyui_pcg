@@ -30,7 +30,7 @@ from .npcompat import select as _select  # np.select breaks if a node pack rebin
 
 from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, is_string
 from .groups import resolve
-from .ops import prim_normals, _gather_blocks
+from .ops import _gather_blocks
 from . import divide as _divide
 
 MAX_POINTS_HARD = 20_000_000

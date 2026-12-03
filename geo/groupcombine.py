@@ -21,7 +21,6 @@ import re
 
 import numpy as np
 
-from .core import POINT, PRIM, VERTEX
 
 COMBINE_CLASSES = ("point", "prim", "vertex", "edge")
 _NAME = re.compile(r"[A-Za-z0-9_.*?\[\]:]+")

@@ -24,8 +24,14 @@ These two are conventions foreach.expand_body relies on; changing them breaks it
 """
 from __future__ import annotations
 
+import os
 import sys
 import types
+
+# Geometry Preview's reused surfaces (geo/outdoor.py _SURF) are off in the tests: many of them render one scene twice
+# with a module setting or a patched function changed in between, which the cache cannot see. The tests that are
+# about the cache (test_outdoor) and the production run (test_prod_workflows) turn it on.
+os.environ.setdefault("PCG_OUTDOOR_CACHE", "0")
 
 
 # ═══════════════════════════════════════════════ comfy_execution.graph_utils

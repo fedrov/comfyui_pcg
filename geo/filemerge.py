@@ -15,7 +15,6 @@ Finally everything is merged in order. Houdini's Load (Info / Info Bounding Box)
 """
 from __future__ import annotations
 
-import os
 
 import numpy as np
 

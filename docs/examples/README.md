@@ -33,6 +33,7 @@ Start with the tutorials: they are small (10 to 14 nodes), need no model files, 
 | [World tiles](pcg_prod_world_tiles.md) | A 2 km terrain as 4 x 4 tiles: shared-edge 16-bit heights, six weight maps, per-tile instance CSVs. |
 | [Modular city](pcg_prod_modular_city.md) | A facade kit exported as glb pieces plus rule-based assembly into an instance table. |
 | [Material library](pcg_prod_material_library.md) | Fourteen PBR materials (three facades, cobble, asphalt, wood, two roofs, trim, glass, steel, sign, facade bays for distant buildings) with real-size relief, GL/DX normals, ORM and height. |
+| [Material showcase](pcg_prod_material_showcase.md) | Four 2K ground, rock and wall materials on studio spheres and laid on a patch of ground as terrain layers: height blending, macro variation, detail normals and parallax, seen at eye height. |
 
 ## With AI models
 

@@ -98,7 +98,7 @@ not "delete everything" -- otherwise the default parameters would output empty g
 """
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL
+from .core import Geometry, POINT, DETAIL
 from .groups import resolve
 from . import hull as _hull
 from . import polyexpand2d as _pe

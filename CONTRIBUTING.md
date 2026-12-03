@@ -29,6 +29,19 @@ production workflows). `--logs <folder>` writes each suite's whole output to a f
 request runs the quick suites; the production workflows run on pushes to `main`, nightly, and by hand from the Actions
 tab, and their output is kept as an artifact.
 
+## Where things are
+
+- `nodes_common.py`: the shared layer every node module imports (socket types, widget helpers, geo module aliases).
+- The node classes, by kind: `nodes_sop_generate.py`, `nodes_sop_modify.py`, `nodes_sop_attribute.py`,
+  `nodes_sop_utility.py` (groups, scattering, conversion, loops, UVs, deformers, topology), `nodes_render.py`
+  (Geometry Preview, cameras, passes, mesh import / export), `nodes_cop.py` and `nodes_cop2.py` (COP), `nodes_vol.py`
+  (volumes / VDB); the later batches `nodes_sop2.py`, `nodes_sop3.py` and `nodes_h22.py` register their own nodes with
+  a `_node` decorator.
+- `nodes.py` is the registry: it imports every class back (`nodes.PCG_Grid` keeps working) and merges the batches'
+  tables into `NODE_CLASS_MAPPINGS`.
+- `geo/` is the geometry and image code the nodes call (no ComfyUI imports); `web/` the frontend; `panel_specs_g*.py`
+  the parameter panels' layout; `tests/make_workflows.py` writes every example workflow.
+
 ## Conventions
 
 - **Never break saved workflows.** ComfyUI stores widget values by position, so new widgets go at the *end* of
@@ -40,6 +53,8 @@ tab, and their output is kept as an artifact.
   are stale.
 - Code, comments and UI text are in English.
 - The heavy production-workflow suite (`tests/test_prod_workflows.py`) needs several GB of RAM; run it on its own.
+- Rendered pictures in the docs (`docs/examples/images`) are WebP (quality 90): a 1600 x 900 render is a few hundred kB
+  instead of 2 MB as PNG, and the history grows by that much each time one is re-rendered.
 
 ## Pull requests
 

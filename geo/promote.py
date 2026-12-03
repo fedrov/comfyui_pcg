@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, CLASSES, is_string
+from .core import POINT, VERTEX, PRIM, DETAIL, CLASSES, is_string
 from .ops import match_names
 
 NUMERIC_METHODS = ("maximum", "minimum", "average", "mode", "median",

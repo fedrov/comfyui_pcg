@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .core import Geometry, POINT, VERTEX, PRIM, DETAIL, CLASSES
+from .core import Geometry, POINT, CLASSES
 from .groups import resolve
 from .attribnoise import _mix, _to01
 
